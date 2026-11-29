@@ -1,0 +1,10 @@
+# Left out of what `gcloud run deploy --source .` uploads. Keep in step with .dockerignore.
+.gcloudignore
+cadence_datalake/
+tests/
+docs/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+# The backend downloads these from R2 when it starts.
+Data/Precomputed/*.parquet

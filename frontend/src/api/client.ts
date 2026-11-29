@@ -71,5 +71,7 @@ async function errorMessage(response: Response): Promise<string> {
   } catch {
     // Not JSON - fall through to the status line.
   }
-  return `The backend answered ${response.status} ${response.statusText}`
+  // Some servers send no status text, so it's added only when there is one.
+  const status = [response.status, response.statusText].filter(Boolean).join(' ')
+  return `The backend answered ${status}.`
 }
