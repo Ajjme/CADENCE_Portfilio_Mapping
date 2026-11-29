@@ -1,0 +1,9 @@
+# Left out of the backend image. Keep in step with .gcloudignore.
+cadence_datalake/
+tests/
+docs/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+# The backend downloads these from R2 when it starts.
+Data/Precomputed/*.parquet
