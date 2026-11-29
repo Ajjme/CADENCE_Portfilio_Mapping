@@ -16,11 +16,13 @@ import { useState } from 'react'
 import { getRun, getRunSummary, runExportUrl } from '../api/runs'
 import PageHeader from '../components/PageHeader'
 import CostAllocationsTab from './results/CostAllocationsTab'
+import FragilityTab from './results/FragilityTab'
 import MarketStudyTab from './results/MarketStudyTab'
 import NoRunPanel from './results/NoRunPanel'
 import OverviewTab from './results/OverviewTab'
 import RunInfoTab from './results/RunInfoTab'
 import TimeSeriesTab from './results/TimeSeriesTab'
+import WindHazardTab from './results/WindHazardTab'
 import { PORTFOLIO } from './results/labels'
 
 type ResultsPageProps = {
@@ -125,6 +127,8 @@ function RunResults({
           <Tabs.Tab value="overview">Overview</Tabs.Tab>
           <Tabs.Tab value="time-series">Time series</Tabs.Tab>
           <Tabs.Tab value="cost-allocations">Cost allocations</Tabs.Tab>
+          <Tabs.Tab value="wind">Wind hazard</Tabs.Tab>
+          <Tabs.Tab value="fragility">Roof fragility</Tabs.Tab>
           <Tabs.Tab value="market-study">Market study</Tabs.Tab>
           <Tabs.Tab value="run">Run information</Tabs.Tab>
         </Tabs.List>
@@ -136,6 +140,22 @@ function RunResults({
         </Tabs.Panel>
         <Tabs.Panel value="cost-allocations" pt="md">
           <CostAllocationsTab
+            runId={runId}
+            assetId={assetId}
+            startYear={run.data.start_year}
+            endYear={run.data.end_year}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel value="wind" pt="md">
+          <WindHazardTab
+            runId={runId}
+            assetId={assetId}
+            startYear={run.data.start_year}
+            endYear={run.data.end_year}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel value="fragility" pt="md">
+          <FragilityTab
             runId={runId}
             assetId={assetId}
             startYear={run.data.start_year}
