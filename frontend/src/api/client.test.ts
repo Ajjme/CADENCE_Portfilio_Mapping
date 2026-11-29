@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiUrl, request } from './client'
-import { getCostAllocations, runAnalysis } from './runs'
+import {
+  getCostAllocations,
+  getFragilityCurves,
+  getWindReturnPeriods,
+  runAnalysis,
+} from './runs'
 
 function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -81,6 +86,32 @@ describe('run calls', () => {
 
     expect(fetch.mock.calls[0][0]).toBe(
       '/api/runs/abc/cost-allocations?year=2026&asset_id=A-1',
+    )
+  })
+
+  it('asks for baseline gusts when no year is given', async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(reply(200, { assets: [] })))
+    vi.stubGlobal('fetch', fetch)
+
+    await getWindReturnPeriods('abc')
+    await getWindReturnPeriods('abc', { year: 2050, assetId: 'A-1' })
+
+    expect(fetch.mock.calls[0][0]).toBe('/api/runs/abc/wind-return-periods')
+    expect(fetch.mock.calls[1][0]).toBe(
+      '/api/runs/abc/wind-return-periods?year=2050&asset_id=A-1',
+    )
+  })
+
+  it('asks for one year of fragility curves', async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(200, { curves: [] }))
+    vi.stubGlobal('fetch', fetch)
+
+    await getFragilityCurves('abc', 2026)
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      '/api/runs/abc/fragility-curves?year=2026',
     )
   })
 })
