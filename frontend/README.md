@@ -31,6 +31,39 @@ http://127.0.0.1:8000/docs lists every call.
 | `npm run format`    | Formats every file with Prettier                                   |
 | `npm run build`     | Type-checks and builds the static site into `dist/`                |
 | `npm run api:types` | Regenerates the backend types (see `src/api/README.md`)            |
+| `npm run deploy`    | Builds the site and puts it on Cloudflare (see below)              |
+
+## Deploy to Cloudflare
+
+The built site is plain files, served by Cloudflare Workers (`wrangler.jsonc`
+has the settings). The first time, log in to the Cloudflare account that hosts
+it from this folder:
+
+```
+npx wrangler login
+```
+
+Then, each time you want the live site to show the latest code:
+
+```
+npm run deploy
+```
+
+It prints the site's address, ending in `workers.dev`.
+
+The deployed site needs a backend it can reach. Until the FastAPI backend is
+hosted somewhere, the pages load but every call fails. Once it is:
+
+1. Make a file here called `.env.production.local` (git ignores it) with the
+   backend's address:
+
+   ```
+   VITE_API_URL=https://the-backend-address
+   ```
+
+2. Add the site's `workers.dev` address to the backend's `CADENCE_API_ORIGINS`
+   setting, so the backend accepts calls from it.
+3. Run `npm run deploy` again.
 
 ## Where things live
 

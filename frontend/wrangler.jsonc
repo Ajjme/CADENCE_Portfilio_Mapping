@@ -1,0 +1,11 @@
+// Cloudflare Workers settings for the deployed frontend. The site is only
+// static files (npm run build puts them in dist/), so there's no Worker
+// code - Cloudflare serves the files as they are. See README.md for deploying.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cadence-frontend",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
