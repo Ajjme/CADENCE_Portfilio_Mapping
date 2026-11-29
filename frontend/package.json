@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy",
     "api:types": "openapi-typescript openapi.json -o src/api/schema.d.ts --default-non-nullable=false"
   },
   "dependencies": {
@@ -44,7 +45,8 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.6",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "wrangler": "^4.169.1"
   },
   "overrides": {
     "openapi-typescript": {
