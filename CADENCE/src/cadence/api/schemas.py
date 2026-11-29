@@ -160,6 +160,61 @@ class CostAllocations(BaseModel):
     rows: list[CostAllocation]
 
 
+class WindGust(BaseModel):
+    return_period: int = Field(description="Years")
+    gust_mph: float = Field(description="3-second gust in mph")
+
+
+class AssetWind(BaseModel):
+    asset_id: str
+    wind_grid_id: int = Field(description="The CONUS404 grid cell the asset was matched to")
+    gusts: list[WindGust]
+
+
+class WindReturnPeriods(BaseModel):
+    """Each asset's 3-second gust at every return period, for the return period chart."""
+
+    run_id: str
+    asset_id: Optional[str] = Field(description="Null for the whole portfolio")
+    year: Optional[int] = Field(description="Null for the baseline. A year gives that year's climate-scaled gusts")
+    return_periods: list[int]
+    assets: list[AssetWind]
+
+
+class CurvePoint(BaseModel):
+    wind_speed_mph: float
+    building_loss_ratio: float = Field(description="Modeled building loss as a fraction of value, 0 to 1")
+
+
+class FragilityCurve(BaseModel):
+    """The curve one asset used for one replacement option in one year, and why it was picked."""
+
+    asset_id: str
+    scenario_id: str
+    scenario_material_id: str
+    roof_age_years: int
+    lookup_roof_age: int = Field(description="Roof age + 1, capped at 30")
+    age_capped: bool
+    installation_event: bool
+    burnout_replacement_event: bool
+    climate_zone: str
+    terrain_id: int
+    terrain_label: str
+    fragility_proxy_id: str = Field(description="The HAZUS building type the curve comes from")
+    source_curve_count: int = Field(description="How many HAZUS variants were averaged into this curve")
+    points: list[CurvePoint]
+
+
+class FragilityCurves(BaseModel):
+    """Roof fragility curves for every replacement option, for the fragility chart."""
+
+    run_id: str
+    asset_id: Optional[str] = Field(description="Null for the whole portfolio")
+    year: int
+    curve_provenance: str = Field(description="Whether the curves came from the run's saved snapshot")
+    curves: list[FragilityCurve]
+
+
 class MarketStudyRequest(BaseModel):
     max_payback_years: Optional[int] = Field(
         default=None,

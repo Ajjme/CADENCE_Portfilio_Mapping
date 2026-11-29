@@ -198,6 +198,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/wind-return-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Wind Return Periods
+         * @description Each asset's 3-second gust at every return period, for the return period chart.
+         */
+        get: operations["run_wind_return_periods_api_runs__run_id__wind_return_periods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/fragility-curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Fragility Curves
+         * @description The roof fragility curve each asset used for every replacement option in one year.
+         */
+        get: operations["run_fragility_curves_api_runs__run_id__fragility_curves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/export": {
         parameters: {
             query?: never;
@@ -280,6 +320,18 @@ export interface components {
             /** Event Cost Incomplete */
             event_cost_incomplete?: boolean | null;
         };
+        /** AssetWind */
+        AssetWind: {
+            /** Asset Id */
+            asset_id: string;
+            /**
+             * Wind Grid Id
+             * @description The CONUS404 grid cell the asset was matched to
+             */
+            wind_grid_id: number;
+            /** Gusts */
+            gusts: components["schemas"]["WindGust"][];
+        };
         /** Body_upload_portfolio_api_portfolio_post */
         Body_upload_portfolio_api_portfolio_post: {
             /**
@@ -335,6 +387,81 @@ export interface components {
             };
             /** Rows */
             rows: components["schemas"]["CostAllocation"][];
+        };
+        /** CurvePoint */
+        CurvePoint: {
+            /** Wind Speed Mph */
+            wind_speed_mph: number;
+            /**
+             * Building Loss Ratio
+             * @description Modeled building loss as a fraction of value, 0 to 1
+             */
+            building_loss_ratio: number;
+        };
+        /**
+         * FragilityCurve
+         * @description The curve one asset used for one replacement option in one year, and why it was picked.
+         */
+        FragilityCurve: {
+            /** Asset Id */
+            asset_id: string;
+            /** Scenario Id */
+            scenario_id: string;
+            /** Scenario Material Id */
+            scenario_material_id: string;
+            /** Roof Age Years */
+            roof_age_years: number;
+            /**
+             * Lookup Roof Age
+             * @description Roof age + 1, capped at 30
+             */
+            lookup_roof_age: number;
+            /** Age Capped */
+            age_capped: boolean;
+            /** Installation Event */
+            installation_event: boolean;
+            /** Burnout Replacement Event */
+            burnout_replacement_event: boolean;
+            /** Climate Zone */
+            climate_zone: string;
+            /** Terrain Id */
+            terrain_id: number;
+            /** Terrain Label */
+            terrain_label: string;
+            /**
+             * Fragility Proxy Id
+             * @description The HAZUS building type the curve comes from
+             */
+            fragility_proxy_id: string;
+            /**
+             * Source Curve Count
+             * @description How many HAZUS variants were averaged into this curve
+             */
+            source_curve_count: number;
+            /** Points */
+            points: components["schemas"]["CurvePoint"][];
+        };
+        /**
+         * FragilityCurves
+         * @description Roof fragility curves for every replacement option, for the fragility chart.
+         */
+        FragilityCurves: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Asset Id
+             * @description Null for the whole portfolio
+             */
+            asset_id: string | null;
+            /** Year */
+            year: number;
+            /**
+             * Curve Provenance
+             * @description Whether the curves came from the run's saved snapshot
+             */
+            curve_provenance: string;
+            /** Curves */
+            curves: components["schemas"]["FragilityCurve"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -671,6 +798,41 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WindGust */
+        WindGust: {
+            /**
+             * Return Period
+             * @description Years
+             */
+            return_period: number;
+            /**
+             * Gust Mph
+             * @description 3-second gust in mph
+             */
+            gust_mph: number;
+        };
+        /**
+         * WindReturnPeriods
+         * @description Each asset's 3-second gust at every return period, for the return period chart.
+         */
+        WindReturnPeriods: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Asset Id
+             * @description Null for the whole portfolio
+             */
+            asset_id: string | null;
+            /**
+             * Year
+             * @description Null for the baseline. A year gives that year's climate-scaled gusts
+             */
+            year: number | null;
+            /** Return Periods */
+            return_periods: number[];
+            /** Assets */
+            assets: components["schemas"]["AssetWind"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -946,6 +1108,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CostAllocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_wind_return_periods_api_runs__run_id__wind_return_periods_get: {
+        parameters: {
+            query?: {
+                /** @description One asset. Leave out for the whole portfolio. */
+                asset_id?: string | null;
+                /** @description A modeled year for its climate-scaled gusts. Leave out for the baseline. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WindReturnPeriods"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_fragility_curves_api_runs__run_id__fragility_curves_get: {
+        parameters: {
+            query: {
+                year: number;
+                /** @description One asset. Leave out for the whole portfolio. */
+                asset_id?: string | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FragilityCurves"];
                 };
             };
             /** @description Validation Error */

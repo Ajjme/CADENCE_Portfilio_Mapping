@@ -373,6 +373,149 @@
         }
       }
     },
+    "/api/runs/{run_id}/wind-return-periods": {
+      "get": {
+        "summary": "Run Wind Return Periods",
+        "description": "Each asset's 3-second gust at every return period, for the return period chart.",
+        "operationId": "run_wind_return_periods_api_runs__run_id__wind_return_periods_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One asset. Leave out for the whole portfolio.",
+              "title": "Asset Id"
+            },
+            "description": "One asset. Leave out for the whole portfolio."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A modeled year for its climate-scaled gusts. Leave out for the baseline.",
+              "title": "Year"
+            },
+            "description": "A modeled year for its climate-scaled gusts. Leave out for the baseline."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WindReturnPeriods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/fragility-curves": {
+      "get": {
+        "summary": "Run Fragility Curves",
+        "description": "The roof fragility curve each asset used for every replacement option in one year.",
+        "operationId": "run_fragility_curves_api_runs__run_id__fragility_curves_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One asset. Leave out for the whole portfolio.",
+              "title": "Asset Id"
+            },
+            "description": "One asset. Leave out for the whole portfolio."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FragilityCurves"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run_id}/export": {
       "get": {
         "summary": "Export Run",
@@ -672,6 +815,33 @@
         "title": "AssetScenario",
         "description": "Final results for one asset and replacement option."
       },
+      "AssetWind": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id"
+          },
+          "wind_grid_id": {
+            "type": "integer",
+            "title": "Wind Grid Id",
+            "description": "The CONUS404 grid cell the asset was matched to"
+          },
+          "gusts": {
+            "items": {
+              "$ref": "#/components/schemas/WindGust"
+            },
+            "type": "array",
+            "title": "Gusts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "wind_grid_id",
+          "gusts"
+        ],
+        "title": "AssetWind"
+      },
       "Body_upload_portfolio_api_portfolio_post": {
         "properties": {
           "file": {
@@ -831,6 +1001,156 @@
           "rows"
         ],
         "title": "CostAllocations"
+      },
+      "CurvePoint": {
+        "properties": {
+          "wind_speed_mph": {
+            "type": "number",
+            "title": "Wind Speed Mph"
+          },
+          "building_loss_ratio": {
+            "type": "number",
+            "title": "Building Loss Ratio",
+            "description": "Modeled building loss as a fraction of value, 0 to 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "wind_speed_mph",
+          "building_loss_ratio"
+        ],
+        "title": "CurvePoint"
+      },
+      "FragilityCurve": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id"
+          },
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "scenario_material_id": {
+            "type": "string",
+            "title": "Scenario Material Id"
+          },
+          "roof_age_years": {
+            "type": "integer",
+            "title": "Roof Age Years"
+          },
+          "lookup_roof_age": {
+            "type": "integer",
+            "title": "Lookup Roof Age",
+            "description": "Roof age + 1, capped at 30"
+          },
+          "age_capped": {
+            "type": "boolean",
+            "title": "Age Capped"
+          },
+          "installation_event": {
+            "type": "boolean",
+            "title": "Installation Event"
+          },
+          "burnout_replacement_event": {
+            "type": "boolean",
+            "title": "Burnout Replacement Event"
+          },
+          "climate_zone": {
+            "type": "string",
+            "title": "Climate Zone"
+          },
+          "terrain_id": {
+            "type": "integer",
+            "title": "Terrain Id"
+          },
+          "terrain_label": {
+            "type": "string",
+            "title": "Terrain Label"
+          },
+          "fragility_proxy_id": {
+            "type": "string",
+            "title": "Fragility Proxy Id",
+            "description": "The HAZUS building type the curve comes from"
+          },
+          "source_curve_count": {
+            "type": "integer",
+            "title": "Source Curve Count",
+            "description": "How many HAZUS variants were averaged into this curve"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/CurvePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "scenario_id",
+          "scenario_material_id",
+          "roof_age_years",
+          "lookup_roof_age",
+          "age_capped",
+          "installation_event",
+          "burnout_replacement_event",
+          "climate_zone",
+          "terrain_id",
+          "terrain_label",
+          "fragility_proxy_id",
+          "source_curve_count",
+          "points"
+        ],
+        "title": "FragilityCurve",
+        "description": "The curve one asset used for one replacement option in one year, and why it was picked."
+      },
+      "FragilityCurves": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id",
+            "description": "Null for the whole portfolio"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "curve_provenance": {
+            "type": "string",
+            "title": "Curve Provenance",
+            "description": "Whether the curves came from the run's saved snapshot"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/FragilityCurve"
+            },
+            "type": "array",
+            "title": "Curves"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "asset_id",
+          "year",
+          "curve_provenance",
+          "curves"
+        ],
+        "title": "FragilityCurves",
+        "description": "Roof fragility curves for every replacement option, for the fragility chart."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1708,6 +2028,82 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WindGust": {
+        "properties": {
+          "return_period": {
+            "type": "integer",
+            "title": "Return Period",
+            "description": "Years"
+          },
+          "gust_mph": {
+            "type": "number",
+            "title": "Gust Mph",
+            "description": "3-second gust in mph"
+          }
+        },
+        "type": "object",
+        "required": [
+          "return_period",
+          "gust_mph"
+        ],
+        "title": "WindGust"
+      },
+      "WindReturnPeriods": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id",
+            "description": "Null for the whole portfolio"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "Null for the baseline. A year gives that year's climate-scaled gusts"
+          },
+          "return_periods": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Return Periods"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetWind"
+            },
+            "type": "array",
+            "title": "Assets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "asset_id",
+          "year",
+          "return_periods",
+          "assets"
+        ],
+        "title": "WindReturnPeriods",
+        "description": "Each asset's 3-second gust at every return period, for the return period chart."
       }
     }
   }

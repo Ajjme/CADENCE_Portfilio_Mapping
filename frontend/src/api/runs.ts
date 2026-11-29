@@ -66,3 +66,29 @@ export function runMarketStudy(runId: string, maxPaybackYears?: number) {
     max_payback_years: maxPaybackYears ?? null,
   })
 }
+
+// Each asset's 3-second gust at every return period, for the return period
+// chart. Leave out year for the baseline gusts, or give a modeled year for its
+// climate-scaled gusts.
+export function getWindReturnPeriods(
+  runId: string,
+  options: { year?: number; assetId?: string } = {},
+) {
+  return request<Schemas['WindReturnPeriods']>(
+    runPath(runId, '/wind-return-periods'),
+    { query: { year: options.year, asset_id: options.assetId } },
+  )
+}
+
+// The roof fragility curve each asset used for every replacement option in
+// one year, for the fragility chart.
+export function getFragilityCurves(
+  runId: string,
+  year: number,
+  assetId?: string,
+) {
+  return request<Schemas['FragilityCurves']>(
+    runPath(runId, '/fragility-curves'),
+    { query: { year, asset_id: assetId } },
+  )
+}

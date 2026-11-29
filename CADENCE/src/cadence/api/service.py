@@ -22,7 +22,11 @@ import duckdb
 import pandas as pd
 
 from cadence.api.schemas import (
+    AssetWind,
     CostAllocations,
+    CurvePoint,
+    FragilityCurve,
+    FragilityCurves,
     MarketStudy,
     Portfolio,
     RunInfo,
@@ -31,8 +35,10 @@ from cadence.api.schemas import (
     RunSummary,
     Series,
     SettingsChoices,
+    WindGust,
+    WindReturnPeriods,
 )
-from cadence.economics import run_results
+from cadence.economics import run_hazard, run_results
 from cadence.economics.contracts import END_YEAR, START_YEAR, CostStream, EconomicsRunConfig
 from cadence.economics.market_pipeline import (
     POLICY_ID as MARKET_POLICY_ID,
@@ -45,9 +51,10 @@ from cadence.economics.market_pipeline import (
 )
 from cadence.economics.market_study import COMPONENTS as MARKET_COST_COLUMNS
 from cadence.economics.run_export import build_run_workbook, portfolio_summary
-from cadence.ui.paths import ALTERNATIVE_RESULTS_ROOT, CADENCE_ROOT, DEFAULT_WORKBOOK
+from cadence.ui.paths import ALTERNATIVE_RESULTS_ROOT, CADENCE_ROOT, DEFAULT_WORKBOOK, FRAGILITY_ROOT
 from cadence.ui.pipeline import load_economics_config, run_portfolio_analysis
 from cadence.ui.workbooks import materialize_filtered_workbook, save_uploaded_workbook, validate_portfolio
+from cadence.vulnerability.expected_damage import RETURN_PERIODS
 
 DEFAULT_WORKBOOK_ID = "default"
 # Uploaded workbooks and each run's working files. Like the Streamlit app's
@@ -269,6 +276,80 @@ def run_cost_allocations(
         labels=dict(run_results.COST_COMPONENTS),
         rows=records(allocations[columns]),
     )
+
+
+def run_wind_return_periods(
+    run_id: str, year: Optional[int], asset_id: Optional[str], connection: duckdb.DuckDBPyConnection
+) -> WindReturnPeriods:
+    """Each asset's gusts at every return period, for the baseline (year=None) or one modeled year."""
+    run_root, metadata = find_run(run_id)
+    _require_asset(run_id, run_root, asset_id, connection)
+    rows = run_hazard.read_wind_return_periods(
+        run_root, metadata, run_results.PORTFOLIO_OPTION if asset_id is None else asset_id, year, connection
+    )
+    assets = [
+        AssetWind(
+            asset_id=str(row["asset_id"]),
+            wind_grid_id=int(row["wind_grid_id"]),
+            gusts=[
+                WindGust(return_period=period, gust_mph=float(row[f"rp_{period}"]))
+                for period in RETURN_PERIODS
+            ],
+        )
+        for row in rows.to_dict("records")
+    ]
+    return WindReturnPeriods(
+        run_id=run_id, asset_id=asset_id, year=year, return_periods=list(RETURN_PERIODS), assets=assets
+    )
+
+
+def run_fragility_curves(
+    run_id: str, year: int, asset_id: Optional[str], connection: duckdb.DuckDBPyConnection
+) -> FragilityCurves:
+    """The roof fragility curve every asset used for each replacement option in one year."""
+    run_root, metadata = find_run(run_id)
+    _require_asset(run_id, run_root, asset_id, connection)
+    rows = run_hazard.read_fragility_curves(
+        run_root, metadata, run_results.PORTFOLIO_OPTION if asset_id is None else asset_id,
+        year, connection, FRAGILITY_ROOT,
+    )
+    curves = []
+    for (asset, scenario), points in rows.groupby(["asset_id", "scenario_id"], sort=True):
+        first = points.iloc[0]
+        curves.append(FragilityCurve(
+            asset_id=str(asset),
+            scenario_id=str(scenario),
+            scenario_material_id=str(first["scenario_material_id"]),
+            roof_age_years=int(first["roof_age_years"]),
+            lookup_roof_age=int(first["lookup_roof_age"]),
+            age_capped=bool(first["age_capped"]),
+            installation_event=bool(first["installation_event"]),
+            burnout_replacement_event=bool(first["burnout_replacement_event"]),
+            climate_zone=str(first["climate_zone"]),
+            terrain_id=int(first["terrain_id"]),
+            terrain_label=str(first["terrain_label"]),
+            fragility_proxy_id=str(first["fragility_proxy_id"]),
+            source_curve_count=int(points["source_curve_count"].max()),
+            points=[
+                CurvePoint(wind_speed_mph=float(speed), building_loss_ratio=float(loss))
+                for speed, loss in zip(points["wind_speed_mph"], points["building_loss_ratio"])
+            ],
+        ))
+    return FragilityCurves(
+        run_id=run_id,
+        asset_id=asset_id,
+        year=year,
+        curve_provenance=str(rows["curve_provenance"].iloc[0]),
+        curves=curves,
+    )
+
+
+def _require_asset(
+    run_id: str, run_root: Path, asset_id: Optional[str], connection: duckdb.DuckDBPyConnection
+) -> None:
+    """404 for an asset the run doesn't have, the same as the series endpoint."""
+    if asset_id is not None and asset_id not in set(run_results.read_summary(run_root, connection)["asset_id"]):
+        raise NotFoundError(f"asset {asset_id!r} is not in run {run_id}")
 
 
 def run_workbook(run_id: str) -> tuple[bytes, str]:

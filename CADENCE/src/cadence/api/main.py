@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from cadence.api import service
 from cadence.api.schemas import (
     CostAllocations,
+    FragilityCurves,
     Health,
     MarketStudy,
     MarketStudyRequest,
@@ -33,6 +34,7 @@ from cadence.api.schemas import (
     RunSummary,
     Series,
     SettingsChoices,
+    WindReturnPeriods,
 )
 from cadence.economics.run_export import XLSX_MIME
 from cadence.reference_data.precomputed import download_precomputed_files
@@ -159,6 +161,30 @@ def run_cost_allocations(
 ) -> CostAllocations:
     """One year's costs for each replacement option, for the cost allocation chart."""
     return service.run_cost_allocations(run_id, year, asset_id, connection)
+
+
+@app.get("/api/runs/{run_id}/wind-return-periods", response_model=WindReturnPeriods)
+def run_wind_return_periods(
+    run_id: str,
+    connection: Connection,
+    asset_id: AssetId = None,
+    year: Annotated[
+        Optional[int], Query(description="A modeled year for its climate-scaled gusts. Leave out for the baseline.")
+    ] = None,
+) -> WindReturnPeriods:
+    """Each asset's 3-second gust at every return period, for the return period chart."""
+    return service.run_wind_return_periods(run_id, year, asset_id, connection)
+
+
+@app.get("/api/runs/{run_id}/fragility-curves", response_model=FragilityCurves)
+def run_fragility_curves(
+    run_id: str,
+    year: int,
+    connection: Connection,
+    asset_id: AssetId = None,
+) -> FragilityCurves:
+    """The roof fragility curve each asset used for every replacement option in one year."""
+    return service.run_fragility_curves(run_id, year, asset_id, connection)
 
 
 @app.get("/api/runs/{run_id}/export")

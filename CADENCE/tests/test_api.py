@@ -18,6 +18,7 @@ from cadence.economics.market_pipeline import POLICY_ID, SCHEMA_VERSION  # noqa:
 from cadence.economics.run_export import XLSX_MIME  # noqa: E402
 from cadence.economics.run_results import COST_COMPONENTS, SCENARIOS  # noqa: E402
 from cadence.ui.paths import DEFAULT_WORKBOOK  # noqa: E402
+from cadence.vulnerability.expected_damage import RETURN_PERIODS  # noqa: E402
 
 RUN_ID = "api-test"
 NPV = {"BASELINE_CURRENT": 0.0, "NEW_ASPHALT": 10.0, "NEW_METAL": 20.0, "NEW_TILE": -5.0}
@@ -194,6 +195,92 @@ def test_cost_allocations_for_one_asset_and_outside_the_run_years(client: TestCl
 
     response = client.get(f"/api/runs/{RUN_ID}/cost-allocations", params={"year": 2030})
     assert response.status_code == 400
+
+
+def _add_wind_results(results_root: Path) -> None:
+    """Give the test run the gust columns the return period chart reads."""
+    root = results_root / "schema_version=v0.4.0" / f"run_id={RUN_ID}"
+    damage = root / "annual_scenario_damage"
+    partition = damage / "year=2026"
+    partition.mkdir(parents=True)
+    rows = []
+    for grid, asset_id in enumerate(("A-1", "A-2"), start=100):
+        for scenario in SCENARIOS:
+            row = {"asset_id": asset_id, "wind_grid_id": grid}
+            for index, period in enumerate(RETURN_PERIODS, start=1):
+                row[f"rp_{period}_3sec_gust"] = 50.0 + index * 10
+                row[f"climate_scaled_rp_{period}_3sec_gust"] = (50.0 + index * 10) * 1.1
+            rows.append(row)
+    pl.DataFrame(rows).write_parquet(partition / "part-0.parquet")
+    metadata_path = root / "run_metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["annual_damage_path"] = str(damage)
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+
+def test_wind_return_periods_for_the_baseline_and_one_year(client: TestClient, tmp_path: Path) -> None:
+    _add_wind_results(tmp_path / "roof_alternative_analysis")
+    baseline = client.get(f"/api/runs/{RUN_ID}/wind-return-periods").json()
+    scaled = client.get(f"/api/runs/{RUN_ID}/wind-return-periods", params={"year": 2026, "asset_id": "A-2"}).json()
+
+    assert baseline["year"] is None and baseline["asset_id"] is None
+    assert baseline["return_periods"] == list(RETURN_PERIODS)
+    assert [asset["asset_id"] for asset in baseline["assets"]] == ["A-1", "A-2"]
+    assert baseline["assets"][0]["wind_grid_id"] == 100
+    assert baseline["assets"][0]["gusts"][0] == {"return_period": 10, "gust_mph": 60.0}
+    assert [asset["asset_id"] for asset in scaled["assets"]] == ["A-2"]
+    assert scaled["assets"][0]["gusts"][0]["gust_mph"] == pytest.approx(66.0)
+
+
+def test_wind_return_periods_reject_unknown_assets_and_years(client: TestClient, tmp_path: Path) -> None:
+    _add_wind_results(tmp_path / "roof_alternative_analysis")
+    assert client.get(f"/api/runs/{RUN_ID}/wind-return-periods", params={"asset_id": "nope"}).status_code == 404
+    response = client.get(f"/api/runs/{RUN_ID}/wind-return-periods", params={"year": 2030})
+    assert response.status_code == 400
+    assert "outside" in response.json()["detail"]
+
+
+def test_fragility_curves_group_points_by_asset_and_option(client: TestClient, monkeypatch) -> None:
+    rows = pd.DataFrame([
+        {
+            "asset_id": "A-1", "scenario_id": scenario, "scenario_material_id": MATERIALS[scenario],
+            "roof_age_years": 9, "lookup_roof_age": 10, "age_capped": False,
+            "installation_event": False, "burnout_replacement_event": False,
+            "climate_zone": "2A", "terrain_id": 3, "terrain_label": "Suburban",
+            "fragility_proxy_id": "MSF1", "source_curve_count": 2,
+            "wind_speed_mph": speed, "building_loss_ratio": loss,
+            "curve_provenance": "Saved curve snapshot",
+        }
+        for scenario in SCENARIOS
+        for speed, loss in ((50.0, 0.0), (100.0, 0.2), (150.0, 0.6))
+    ])
+    calls = []
+
+    def fake_read(run_root, metadata, asset_id, year, connection, fragility_root):
+        calls.append((asset_id, year))
+        return rows
+
+    monkeypatch.setattr(service.run_hazard, "read_fragility_curves", fake_read)
+    curves = client.get(f"/api/runs/{RUN_ID}/fragility-curves", params={"year": 2026, "asset_id": "A-1"}).json()
+
+    assert calls == [("A-1", 2026)]
+    assert curves["curve_provenance"] == "Saved curve snapshot"
+    assert [curve["scenario_id"] for curve in curves["curves"]] == sorted(SCENARIOS)
+    metal = next(curve for curve in curves["curves"] if curve["scenario_id"] == "NEW_METAL")
+    assert metal["lookup_roof_age"] == 10 and metal["terrain_label"] == "Suburban"
+    assert metal["points"] == [
+        {"wind_speed_mph": 50.0, "building_loss_ratio": 0.0},
+        {"wind_speed_mph": 100.0, "building_loss_ratio": 0.2},
+        {"wind_speed_mph": 150.0, "building_loss_ratio": 0.6},
+    ]
+
+
+def test_fragility_curves_reject_unknown_assets_and_years(client: TestClient) -> None:
+    assert client.get(
+        f"/api/runs/{RUN_ID}/fragility-curves", params={"year": 2026, "asset_id": "nope"}
+    ).status_code == 404
+    assert client.get(f"/api/runs/{RUN_ID}/fragility-curves", params={"year": 2030}).status_code == 400
+    assert client.get(f"/api/runs/{RUN_ID}/fragility-curves").status_code == 422
 
 
 def test_export_downloads_the_run_workbook(client: TestClient) -> None:
