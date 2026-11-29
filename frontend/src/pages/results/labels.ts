@@ -32,6 +32,28 @@ export const COST_COLORS: Record<string, string> = {
   carbon_usd: '#d1c078',
 }
 
+// Roof materials by their official IDs.
+export const MATERIAL_NAMES: Record<string, string> = {
+  OFFICIAL_ASPHALT: 'Asphalt',
+  OFFICIAL_METAL: 'Metal',
+  OFFICIAL_TILE: 'Tile',
+}
+
+// One color per asset when a chart shows several, the same order Plotly and
+// the Streamlit charts use.
+export const ASSET_COLORS = [
+  '#636efa',
+  '#ef553b',
+  '#00cc96',
+  '#ab63fa',
+  '#ffa15a',
+  '#19d3f3',
+  '#ff6692',
+  '#b6e880',
+  '#ff97ff',
+  '#fecb52',
+]
+
 // The asset picker's value for the whole portfolio.
 export const PORTFOLIO = '__portfolio__'
 
