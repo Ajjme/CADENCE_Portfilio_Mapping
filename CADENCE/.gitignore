@@ -52,3 +52,5 @@ Data/Climate_Zones/*
 !Data_Catalogs/Vulnerability_data_catalog.xlsx
 !Data_Catalogs/Consolidated_data_catalog.xlsx
 !Data/Precomputed/manifest.json
+# The wind map images are on Cloudflare R2, like the precomputed files (see Data/Precomputed/README.md).
+Data/Precomputed/map/
