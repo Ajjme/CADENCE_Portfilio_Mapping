@@ -73,3 +73,47 @@ Do this when a raw input changes, like when new wind results replace
 4. Commit the new `manifest.json`.
 
 A new raw file also needs a new tag (`raw-data-v2`) so the next rebuild can find it.
+
+## Wind map images
+
+The React map's wind hazard layer is one image per return period, built from
+`wind_return_periods.parquet`. Each pixel takes the gust of its nearest grid
+cell, the same match the pipeline makes for each asset, in 5 mph bands.
+
+| File | What it is |
+| --- | --- |
+| `map/wind_gusts_rp10.png` ... `map/wind_gusts_rp500.png` | The colored bands, one image per return period, in Web Mercator |
+| `map/wind_gusts.json` | The images' map corners, and each band's range and color for the legend |
+
+Like the `.parquet` files, they are in the R2 bucket (under `precomputed/v1/map/`)
+and not in git. The browser loads them straight from there.
+
+1. From the `CADENCE` folder, with `wind_return_periods.parquet` downloaded:
+
+   ```
+   python -m cadence.reference_data.wind_map
+   ```
+
+   It takes about 10 seconds and writes the files to `Data/Precomputed/map/`.
+
+2. In the Cloudflare dashboard, open the `cadence-data` bucket, go into
+   `precomputed/v1/`, create a `map` folder, and upload the 7 files into it.
+
+3. The first time only, let the site read the bucket. In the bucket's
+   **Settings → CORS Policy**, add:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": [
+         "https://cadence-frontend.cadence-mapping.workers.dev",
+         "http://localhost:5173"
+       ],
+       "AllowedMethods": ["GET", "HEAD"],
+       "AllowedHeaders": ["*"],
+       "MaxAgeSeconds": 86400
+     }
+   ]
+   ```
+
+Rebuild them whenever `wind_return_periods.parquet` changes, and upload them with it.
