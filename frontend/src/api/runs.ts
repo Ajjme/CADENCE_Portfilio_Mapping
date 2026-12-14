@@ -92,3 +92,26 @@ export function getFragilityCurves(
     { query: { year, asset_id: assetId } },
   )
 }
+
+// Where each asset is and its result for one replacement option, for the
+// opportunity map. Leave out region (or pass 'asset') for one dot per asset,
+// or group by ZIP, county, or state to also get those regions' shapes.
+export function getOpportunityMap(
+  runId: string,
+  options: {
+    metric?: Schemas['OpportunityMap']['metric']
+    scenario?: Schemas['OpportunityMap']['scenario']
+    region?: Schemas['OpportunityMap']['region']
+    average?: boolean
+  } = {},
+) {
+  return request<Schemas['OpportunityMap']>(runPath(runId, '/map'), {
+    query: {
+      metric: options.metric,
+      scenario: options.scenario,
+      region: options.region,
+      average:
+        options.average === undefined ? undefined : String(options.average),
+    },
+  })
+}
