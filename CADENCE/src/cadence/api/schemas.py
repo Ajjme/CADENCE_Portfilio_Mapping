@@ -215,6 +215,53 @@ class FragilityCurves(BaseModel):
     curves: list[FragilityCurve]
 
 
+MapMetric = Literal["net_present_value_usd", "cumulative_avoided_damage_usd"]
+MapScenario = Literal["BEST", "NEW_ASPHALT", "NEW_METAL", "NEW_TILE"]
+# "asset" draws one dot per asset. The others add up the assets in each region.
+MapRegion = Literal["asset", "zip", "county", "state"]
+
+
+class MapAsset(BaseModel):
+    asset_id: str
+    latitude: float
+    longitude: float
+    zip_code: Optional[str] = None
+    county_fips: Optional[str] = None
+    state_code: Optional[str] = None
+    scenario_id: Optional[str] = Field(
+        default=None, description="The replacement shown. \"Unavailable\" when the best can't be picked"
+    )
+    value: Optional[float] = Field(default=None, description="The chosen metric. Null when it's missing")
+    cumulative_avoided_damage_usd: Optional[float] = None
+    net_present_value_usd: Optional[float] = None
+
+
+class MapRegionValue(BaseModel):
+    region_id: str = Field(description="5-digit ZIP, 5-digit county FIPS, or 2-letter state")
+    value: Optional[float] = Field(default=None, description="Null when any asset in the region is missing a value")
+    asset_count: int
+    missing_count: int
+    replacement_mix: str = Field(description='Like "NEW_METAL: 3, NEW_TILE: 1"')
+
+
+class OpportunityMap(BaseModel):
+    """Where each asset is and its result, plus region shapes when grouped, for the map."""
+
+    run_id: str
+    metric: MapMetric
+    label: str
+    scenario: MapScenario
+    region: MapRegion
+    average: bool = Field(description="Regions show the average per asset instead of the total")
+    assets: list[MapAsset]
+    regions: list[MapRegionValue] = Field(description="Empty when region is asset")
+    unassigned_count: int = Field(description="Assets with no ID for the chosen region, left out of the regions")
+    boundaries: Optional[dict[str, Any]] = Field(
+        default=None,
+        description="GeoJSON FeatureCollection of the regions, each with a region_id property. Null when region is asset",
+    )
+
+
 class MarketStudyRequest(BaseModel):
     max_payback_years: Optional[int] = Field(
         default=None,

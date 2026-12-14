@@ -27,7 +27,10 @@ from cadence.api.schemas import (
     CurvePoint,
     FragilityCurve,
     FragilityCurves,
+    MapAsset,
+    MapRegionValue,
     MarketStudy,
+    OpportunityMap,
     Portfolio,
     RunInfo,
     RunRequest,
@@ -38,7 +41,7 @@ from cadence.api.schemas import (
     WindGust,
     WindReturnPeriods,
 )
-from cadence.economics import run_hazard, run_results
+from cadence.economics import run_hazard, run_map, run_results
 from cadence.economics.contracts import END_YEAR, START_YEAR, CostStream, EconomicsRunConfig
 from cadence.economics.market_pipeline import (
     POLICY_ID as MARKET_POLICY_ID,
@@ -51,7 +54,16 @@ from cadence.economics.market_pipeline import (
 )
 from cadence.economics.market_study import COMPONENTS as MARKET_COST_COLUMNS
 from cadence.economics.run_export import build_run_workbook, portfolio_summary
-from cadence.ui.paths import ALTERNATIVE_RESULTS_ROOT, CADENCE_ROOT, DEFAULT_WORKBOOK, FRAGILITY_ROOT
+from cadence.reference_data.precomputed import ZIP_BOUNDARIES_MAP_FILE, precomputed_file
+from cadence.ui.paths import (
+    ALTERNATIVE_RESULTS_ROOT,
+    CADENCE_ROOT,
+    CLIMATE_ZONES,
+    DATA_ROOT,
+    DEFAULT_WORKBOOK,
+    FRAGILITY_ROOT,
+    ZCTA_SHAPES,
+)
 from cadence.ui.pipeline import load_economics_config, run_portfolio_analysis
 from cadence.ui.workbooks import materialize_filtered_workbook, save_uploaded_workbook, validate_portfolio
 from cadence.vulnerability.expected_damage import RETURN_PERIODS
@@ -68,6 +80,8 @@ ALWAYS_ON_COST_STREAMS = (CostStream.MATERIAL, CostStream.LABOR)
 # Run IDs are short hex strings. Checking the shape keeps a request from reaching other folders.
 RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 WORKBOOK_ID_PATTERN = re.compile(r"[0-9a-f]{64}")
+# The map's region choices, and the Streamlit map's names for them.
+MAP_REGION_NAMES = {"zip": "ZIP / ZCTA", "county": "County", "state": "State"}
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 NO_STUDY_INPUTS = (
     "The Market Study needs the asset inputs saved when this run was started from the "
@@ -350,6 +364,64 @@ def _require_asset(
     """404 for an asset the run doesn't have, the same as the series endpoint."""
     if asset_id is not None and asset_id not in set(run_results.read_summary(run_root, connection)["asset_id"]):
         raise NotFoundError(f"asset {asset_id!r} is not in run {run_id}")
+
+
+def opportunity_map(
+    run_id: str,
+    metric: str,
+    scenario: str,
+    region: str,
+    average: bool,
+    connection: duckdb.DuckDBPyConnection,
+) -> OpportunityMap:
+    """Each asset's location and result for one replacement option, grouped by region if asked.
+
+    The same map as the Streamlit opportunity maps: scenario BEST shows each
+    asset's highest-scoring replacement, and a region's value is null when any
+    of its assets is missing one.
+    """
+    run_root, metadata = find_run(run_id)
+    summary = run_results.read_summary(run_root, connection)
+    geography = run_map.read_map_geography(run_root, metadata, connection)
+    rows = run_map.map_outcomes(summary, geography, metric, scenario)
+    for field in run_map.MAP_REGIONS.values():
+        rows[field] = rows[field].map(lambda code: None if pd.isna(code) else str(code))
+    assets = rows[["asset_id", "latitude", "longitude", *run_map.MAP_REGIONS.values(), "scenario_id"]].copy()
+    assets["value"] = rows[metric]
+    for column in run_map.MAP_METRICS:
+        assets[column] = rows[column]
+
+    regions: list[MapRegionValue] = []
+    boundaries = None
+    unassigned = 0
+    if region != "asset":
+        name = MAP_REGION_NAMES[region]
+        field = run_map.MAP_REGIONS[name]
+        unassigned = int(rows[field].isna().sum())
+        grouped = run_map.regional_map_outcomes(rows, metric, name, average)
+        grouped = grouped.rename(columns={field: "region_id"})
+        grouped["region_id"] = grouped["region_id"].astype(str)
+        regions = [MapRegionValue(**row) for row in records(grouped)]
+        identifiers = tuple(grouped["region_id"])
+        if identifiers:
+            shapes = run_map.read_map_boundaries(
+                name, identifiers, ZCTA_SHAPES, precomputed_file(DATA_ROOT, ZIP_BOUNDARIES_MAP_FILE), CLIMATE_ZONES,
+            )
+            boundaries = json.loads(shapes.to_json(drop_id=True))
+        else:
+            boundaries = {"type": "FeatureCollection", "features": []}
+    return OpportunityMap(
+        run_id=run_id,
+        metric=metric,
+        label=run_map.MAP_METRICS[metric],
+        scenario=scenario,
+        region=region,
+        average=average,
+        assets=[MapAsset(**row) for row in records(assets)],
+        regions=regions,
+        unassigned_count=unassigned,
+        boundaries=boundaries,
+    )
 
 
 def run_workbook(run_id: str) -> tuple[bytes, str]:

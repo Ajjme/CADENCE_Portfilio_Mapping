@@ -8,3 +8,5 @@ docs/
 .pytest_cache/
 # The backend downloads these from R2 when it starts.
 Data/Precomputed/*.parquet
+# The wind map images. The browser loads them from R2.
+Data/Precomputed/map/

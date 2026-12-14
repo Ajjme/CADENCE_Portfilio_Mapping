@@ -516,6 +516,108 @@
         }
       }
     },
+    "/api/runs/{run_id}/map": {
+      "get": {
+        "summary": "Run Map",
+        "description": "Where each asset is and its result, plus region shapes when grouped, for the opportunity map.",
+        "operationId": "run_map_api_runs__run_id__map_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "net_present_value_usd",
+                "cumulative_avoided_damage_usd"
+              ],
+              "type": "string",
+              "default": "net_present_value_usd",
+              "title": "Metric"
+            }
+          },
+          {
+            "name": "scenario",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BEST",
+                "NEW_ASPHALT",
+                "NEW_METAL",
+                "NEW_TILE"
+              ],
+              "type": "string",
+              "description": "BEST picks each asset's highest-scoring replacement",
+              "default": "BEST",
+              "title": "Scenario"
+            },
+            "description": "BEST picks each asset's highest-scoring replacement"
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asset",
+                "zip",
+                "county",
+                "state"
+              ],
+              "type": "string",
+              "description": "asset for one dot per asset, or group by ZIP, county, or state",
+              "default": "asset",
+              "title": "Region"
+            },
+            "description": "asset for one dot per asset, or group by ZIP, county, or state"
+          },
+          {
+            "name": "average",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Show regions' average per asset instead of their total",
+              "default": false,
+              "title": "Average"
+            },
+            "description": "Show regions' average per asset instead of their total"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityMap"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run_id}/export": {
       "get": {
         "summary": "Export Run",
@@ -1177,6 +1279,150 @@
         "type": "object",
         "title": "Health"
       },
+      "MapAsset": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "zip_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip Code"
+          },
+          "county_fips": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "County Fips"
+          },
+          "state_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Code"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id",
+            "description": "The replacement shown. \"Unavailable\" when the best can't be picked"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The chosen metric. Null when it's missing"
+          },
+          "cumulative_avoided_damage_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cumulative Avoided Damage Usd"
+          },
+          "net_present_value_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Present Value Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "latitude",
+          "longitude"
+        ],
+        "title": "MapAsset"
+      },
+      "MapRegionValue": {
+        "properties": {
+          "region_id": {
+            "type": "string",
+            "title": "Region Id",
+            "description": "5-digit ZIP, 5-digit county FIPS, or 2-letter state"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Null when any asset in the region is missing a value"
+          },
+          "asset_count": {
+            "type": "integer",
+            "title": "Asset Count"
+          },
+          "missing_count": {
+            "type": "integer",
+            "title": "Missing Count"
+          },
+          "replacement_mix": {
+            "type": "string",
+            "title": "Replacement Mix",
+            "description": "Like \"NEW_METAL: 3, NEW_TILE: 1\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "region_id",
+          "asset_count",
+          "missing_count",
+          "replacement_mix"
+        ],
+        "title": "MapRegionValue"
+      },
       "MarketStudy": {
         "properties": {
           "run_id": {
@@ -1413,6 +1659,98 @@
         ],
         "title": "MarketYear",
         "description": "The portfolio's expected costs in one year, and how many roofs were replaced and why."
+      },
+      "OpportunityMap": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "net_present_value_usd",
+              "cumulative_avoided_damage_usd"
+            ],
+            "title": "Metric"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "BEST",
+              "NEW_ASPHALT",
+              "NEW_METAL",
+              "NEW_TILE"
+            ],
+            "title": "Scenario"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "asset",
+              "zip",
+              "county",
+              "state"
+            ],
+            "title": "Region"
+          },
+          "average": {
+            "type": "boolean",
+            "title": "Average",
+            "description": "Regions show the average per asset instead of the total"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/MapAsset"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/MapRegionValue"
+            },
+            "type": "array",
+            "title": "Regions",
+            "description": "Empty when region is asset"
+          },
+          "unassigned_count": {
+            "type": "integer",
+            "title": "Unassigned Count",
+            "description": "Assets with no ID for the chosen region, left out of the regions"
+          },
+          "boundaries": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundaries",
+            "description": "GeoJSON FeatureCollection of the regions, each with a region_id property. Null when region is asset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "metric",
+          "label",
+          "scenario",
+          "region",
+          "average",
+          "assets",
+          "regions",
+          "unassigned_count"
+        ],
+        "title": "OpportunityMap",
+        "description": "Where each asset is and its result, plus region shapes when grouped, for the map."
       },
       "Portfolio": {
         "properties": {

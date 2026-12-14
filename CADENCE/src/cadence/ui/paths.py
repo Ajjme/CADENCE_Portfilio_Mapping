@@ -8,6 +8,8 @@ DEFAULT_WORKBOOK = DATA_ROOT / "User_Inputs" / "asset_inventory_test_1.xlsx"
 ECONOMICS_CONFIG = DATA_ROOT / "User_Inputs" / "economics_config_test_1.json"
 WIND_RETURN_PERIODS = DATA_ROOT / "Wind_Return_Periods" / "gev_return_periods.csv"
 CLIMATE_ZONES = DATA_ROOT / "Climate_Zones" / "ClimateZones.shp"
+# The raw ZIP shapes. Not on main (see Data/Precomputed/README.md), so the maps read the precomputed copy.
+ZCTA_SHAPES = DATA_ROOT / "Geography" / "Census_TIGER" / "raw" / "v2020" / "tl_2020_us_zcta520.zip"
 FRAGILITY_ROOT = DATA_ROOT / "Fragility_Curves" / "iecc2021"
 CLIMATE_DELTA = DATA_ROOT / "Climate_Delta" / "wind_climate_scaling.parquet"
 RESULTS_ROOT = CADENCE_ROOT / "cadence_datalake" / "results"
