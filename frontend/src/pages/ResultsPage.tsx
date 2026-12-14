@@ -17,6 +17,7 @@ import { getRun, getRunSummary, runExportUrl } from '../api/runs'
 import PageHeader from '../components/PageHeader'
 import CostAllocationsTab from './results/CostAllocationsTab'
 import FragilityTab from './results/FragilityTab'
+import MapTab from './results/MapTab'
 import MarketStudyTab from './results/MarketStudyTab'
 import NoRunPanel from './results/NoRunPanel'
 import OverviewTab from './results/OverviewTab'
@@ -125,6 +126,7 @@ function RunResults({
       <Tabs defaultValue="overview" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="overview">Overview</Tabs.Tab>
+          <Tabs.Tab value="map">Map</Tabs.Tab>
           <Tabs.Tab value="time-series">Time series</Tabs.Tab>
           <Tabs.Tab value="cost-allocations">Cost allocations</Tabs.Tab>
           <Tabs.Tab value="wind">Wind hazard</Tabs.Tab>
@@ -134,6 +136,9 @@ function RunResults({
         </Tabs.List>
         <Tabs.Panel value="overview" pt="md">
           <OverviewTab summary={summary.data} assetId={assetId} />
+        </Tabs.Panel>
+        <Tabs.Panel value="map" pt="md">
+          <MapTab runId={runId} />
         </Tabs.Panel>
         <Tabs.Panel value="time-series" pt="md">
           <TimeSeriesTab runId={runId} assetId={assetId} />
