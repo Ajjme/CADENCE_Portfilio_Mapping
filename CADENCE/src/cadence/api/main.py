@@ -26,8 +26,12 @@ from cadence.api.schemas import (
     CostAllocations,
     FragilityCurves,
     Health,
+    MapMetric,
+    MapRegion,
+    MapScenario,
     MarketStudy,
     MarketStudyRequest,
+    OpportunityMap,
     Portfolio,
     RunInfo,
     RunRequest,
@@ -185,6 +189,21 @@ def run_fragility_curves(
 ) -> FragilityCurves:
     """The roof fragility curve each asset used for every replacement option in one year."""
     return service.run_fragility_curves(run_id, year, asset_id, connection)
+
+
+@app.get("/api/runs/{run_id}/map", response_model=OpportunityMap)
+def run_map(
+    run_id: str,
+    connection: Connection,
+    metric: MapMetric = "net_present_value_usd",
+    scenario: Annotated[
+        MapScenario, Query(description="BEST picks each asset's highest-scoring replacement")
+    ] = "BEST",
+    region: Annotated[MapRegion, Query(description="asset for one dot per asset, or group by ZIP, county, or state")] = "asset",
+    average: Annotated[bool, Query(description="Show regions' average per asset instead of their total")] = False,
+) -> OpportunityMap:
+    """Where each asset is and its result, plus region shapes when grouped, for the opportunity map."""
+    return service.opportunity_map(run_id, metric, scenario, region, average, connection)
 
 
 @app.get("/api/runs/{run_id}/export")

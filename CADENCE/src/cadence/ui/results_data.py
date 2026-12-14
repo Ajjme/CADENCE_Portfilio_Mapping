@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -21,14 +20,16 @@ from cadence.economics.run_results import (  # noqa: F401
     SUPPORTED_SCHEMAS,
     cost_allocations,
 )
+# The opportunity maps, also shared with the backend.
+from cadence.economics.run_map import (  # noqa: F401
+    MAP_METRICS,
+    MAP_REGIONS,
+    map_outcomes,
+    read_map_geography,
+    regional_map_outcomes,
+)
 from cadence.ui.charts import MATERIAL_NAMES
 from cadence.ui.paths import ALTERNATIVE_RESULTS_ROOT, FRAGILITY_ROOT
-
-MAP_REGIONS = {"ZIP / ZCTA": "zip_code", "County": "county_fips", "State": "state_code"}
-MAP_METRICS = {
-    "cumulative_avoided_damage_usd": "Cumulative avoided damage",
-    "net_present_value_usd": "Final NPV",
-}
 
 
 @st.cache_resource
@@ -142,68 +143,7 @@ def _load_verified_reference_curves(
 @st.cache_data(show_spinner=False, ttl=86400)
 def load_map_geography(run_root: str) -> pd.DataFrame:
     """Read geography from the selected immutable run, independent of session state."""
-    metadata = load_run_metadata(run_root)
-    root = Path(run_root).resolve()
-    expected = root / "annual_scenario_damage"
-    if Path(str(metadata.get("annual_damage_path", ""))).resolve() != expected:
-        raise ValueError("annual damage path does not match the selected run")
-    partition = expected / f"year={int(metadata['run_config']['start_year'])}"
-    if not list(partition.glob("*.parquet")):
-        raise ValueError("saved run geography is unavailable")
-    path = _sql_path(partition / "*.parquet")
-    columns = ["asset_id", "latitude", "longitude", *MAP_REGIONS.values()]
-    available = duckdb_connection().execute(f"DESCRIBE SELECT * FROM read_parquet('{path}')").fetchdf()
-    if not set(columns).issubset(available["column_name"]):
-        raise ValueError("this older run does not contain saved map geography; run the portfolio again")
-    rows = duckdb_connection().execute(
-        f"SELECT DISTINCT {', '.join(columns)} FROM read_parquet('{path}') ORDER BY asset_id"
-    ).fetchdf()
-    if len(rows) != int(metadata["asset_count"]) or rows["asset_id"].duplicated().any():
-        raise ValueError("saved geography is missing or inconsistent for an asset")
-    if (not np.isfinite(rows[["latitude", "longitude"]].to_numpy(dtype=float)).all()
-            or not rows["latitude"].between(-90, 90).all()
-            or not rows["longitude"].between(-180, 180).all()):
-        raise ValueError("saved map coordinates are invalid")
-    return rows
-
-
-def map_outcomes(summary: pd.DataFrame, geography: pd.DataFrame, metric: str, scenario: str) -> pd.DataFrame:
-    """Select independent best replacement outcomes with deterministic ties."""
-    alternatives = ("NEW_ASPHALT", "NEW_METAL", "NEW_TILE")
-    if metric not in MAP_METRICS or scenario not in ("BEST", *alternatives):
-        raise ValueError("unsupported map selection")
-    if set(summary["asset_id"]) != set(geography["asset_id"]):
-        raise ValueError("map geography does not match the selected result assets")
-    rows = summary.loc[summary["scenario_id"].isin(alternatives)].copy()
-    if rows.duplicated(["asset_id", "scenario_id"]).any():
-        raise ValueError("duplicate map outcome rows")
-    rows[list(MAP_METRICS)] = rows[list(MAP_METRICS)].replace([np.inf, -np.inf], np.nan)
-    if scenario == "BEST":
-        complete = rows.groupby("asset_id")[metric].count().eq(len(alternatives))
-        rows = rows.sort_values(["asset_id", metric, "scenario_id"], ascending=[True, False, True], na_position="last")
-        rows = rows.drop_duplicates("asset_id").copy()
-        incomplete = ~rows["asset_id"].map(complete).fillna(False)
-        rows.loc[incomplete, list(MAP_METRICS)] = np.nan
-        rows.loc[incomplete, "scenario_id"] = "Unavailable"
-    else:
-        rows = rows.loc[rows["scenario_id"] == scenario]
-    return geography.merge(rows, on="asset_id", how="left", validate="1:1")
-
-
-def regional_map_outcomes(rows: pd.DataFrame, metric: str, region: str, average: bool) -> pd.DataFrame:
-    """Aggregate only complete selected outcomes within each geographic region."""
-    if metric not in MAP_METRICS or region not in MAP_REGIONS:
-        raise ValueError("unsupported regional map selection")
-    field = MAP_REGIONS[region]
-    grouped = rows.groupby(field, dropna=True)
-    result = grouped.agg(asset_count=("asset_id", "size"), valid_count=(metric, "count"))
-    result["missing_count"] = result["asset_count"] - result.pop("valid_count")
-    result["value"] = grouped[metric].mean() if average else grouped[metric].sum(min_count=1)
-    result.loc[result["missing_count"] > 0, "value"] = np.nan
-    result["replacement_mix"] = grouped["scenario_id"].agg(
-        lambda values: ", ".join(f"{name}: {count}" for name, count in values.fillna("Unavailable").value_counts().items())
-    )
-    return result.reset_index()
+    return read_map_geography(Path(run_root), load_run_metadata(run_root), duckdb_connection())
 
 
 def asset_options(asset_ids: list[str]) -> list[str]:

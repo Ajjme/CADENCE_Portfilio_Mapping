@@ -283,6 +283,105 @@ def test_fragility_curves_reject_unknown_assets_and_years(client: TestClient) ->
     assert client.get(f"/api/runs/{RUN_ID}/fragility-curves").status_code == 422
 
 
+def _add_geography(results_root: Path, zip_codes=("27701", "27705")) -> None:
+    """Give the test run the coordinates and region IDs the map reads. Both assets are in Durham, NC."""
+    root = results_root / "schema_version=v0.4.0" / f"run_id={RUN_ID}"
+    damage = root / "annual_scenario_damage"
+    partition = damage / "year=2026"
+    partition.mkdir(parents=True)
+    pl.DataFrame([
+        {"asset_id": asset_id, "scenario_id": scenario, "latitude": 36.0, "longitude": longitude,
+         "zip_code": zip_code, "county_fips": "37063", "state_code": "NC"}
+        for asset_id, longitude, zip_code in zip(("A-1", "A-2"), (-78.9, -78.95), zip_codes)
+        for scenario in SCENARIOS
+    ], schema_overrides={"zip_code": pl.Utf8}).write_parquet(partition / "part-0.parquet")
+    metadata_path = root / "run_metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["annual_damage_path"] = str(damage)
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+
+def _square(x: float, y: float):
+    from shapely.geometry import box
+
+    return box(x, y, x + 0.1, y + 0.1)
+
+
+@pytest.fixture
+def map_client(client: TestClient, tmp_path: Path, monkeypatch) -> TestClient:
+    """The test run with geography, plus tiny ZIP and county shape files in place of the real ones."""
+    import geopandas as gpd
+
+    _add_geography(tmp_path / "roof_alternative_analysis")
+    zips = tmp_path / "zcta_boundaries_map.parquet"
+    gpd.GeoDataFrame(
+        {"ZCTA5CE20": ["27701", "27705", "90210"]},
+        geometry=[_square(-78.9, 36.0), _square(-79.0, 36.0), _square(-118.4, 34.0)],
+        crs="EPSG:4326",
+    ).to_parquet(zips)
+    counties = tmp_path / "ClimateZones.shp"
+    gpd.GeoDataFrame(
+        {"GEOID": ["37063", "06037"]}, geometry=[_square(-79.0, 35.9), _square(-118.4, 34.0)], crs="EPSG:4326",
+    ).to_file(counties)
+    monkeypatch.setattr(service, "precomputed_file", lambda _root, _name: zips)
+    monkeypatch.setattr(service, "CLIMATE_ZONES", counties)
+    return client
+
+
+def test_map_shows_each_assets_best_replacement(map_client: TestClient) -> None:
+    result = map_client.get(f"/api/runs/{RUN_ID}/map").json()
+
+    assert (result["metric"], result["scenario"], result["region"]) == ("net_present_value_usd", "BEST", "asset")
+    assert result["label"] == "Final NPV"
+    first, second = result["assets"]
+    assert (first["asset_id"], first["scenario_id"], first["value"]) == ("A-1", "NEW_METAL", 20.0)
+    assert (first["latitude"], first["longitude"], first["zip_code"]) == (36.0, -78.9, "27701")
+    # A-2 has no tile NPV, so its best option can't be picked.
+    assert (second["scenario_id"], second["value"]) == ("Unavailable", None)
+    assert result["regions"] == [] and result["boundaries"] is None
+
+
+def test_map_groups_assets_by_state_with_shapes(map_client: TestClient) -> None:
+    params = {"scenario": "NEW_ASPHALT", "region": "state"}
+    total = map_client.get(f"/api/runs/{RUN_ID}/map", params=params).json()
+    average = map_client.get(f"/api/runs/{RUN_ID}/map", params={**params, "average": True}).json()
+    best = map_client.get(f"/api/runs/{RUN_ID}/map", params={"region": "state"}).json()
+
+    assert total["regions"] == [{
+        "region_id": "NC", "value": 20.0, "asset_count": 2, "missing_count": 0,
+        "replacement_mix": "NEW_ASPHALT: 2",
+    }]
+    assert average["regions"][0]["value"] == 10.0
+    assert [feature["properties"]["region_id"] for feature in total["boundaries"]["features"]] == ["NC"]
+    # One asset is missing its best option, so the state total is too.
+    assert (best["regions"][0]["value"], best["regions"][0]["missing_count"]) == (None, 1)
+
+
+def test_map_groups_assets_by_zip_and_county(map_client: TestClient) -> None:
+    by_zip = map_client.get(f"/api/runs/{RUN_ID}/map", params={"region": "zip", "scenario": "NEW_METAL"}).json()
+    by_county = map_client.get(f"/api/runs/{RUN_ID}/map", params={"region": "county"}).json()
+
+    assert [region["region_id"] for region in by_zip["regions"]] == ["27701", "27705"]
+    assert sorted(f["properties"]["region_id"] for f in by_zip["boundaries"]["features"]) == ["27701", "27705"]
+    assert by_zip["boundaries"]["features"][0]["geometry"]["type"] == "Polygon"
+    assert [f["properties"]["region_id"] for f in by_county["boundaries"]["features"]] == ["37063"]
+
+
+def test_map_counts_assets_without_a_region(client: TestClient, tmp_path: Path, monkeypatch) -> None:
+    _add_geography(tmp_path / "roof_alternative_analysis", zip_codes=(None, None))
+    result = client.get(f"/api/runs/{RUN_ID}/map", params={"region": "zip"}).json()
+
+    assert result["unassigned_count"] == 2
+    assert result["regions"] == []
+    assert result["boundaries"] == {"type": "FeatureCollection", "features": []}
+
+
+def test_map_rejects_unknown_choices(map_client: TestClient) -> None:
+    for params in ({"metric": "total_usd"}, {"scenario": "NEW_SLATE"}, {"region": "city"}):
+        assert map_client.get(f"/api/runs/{RUN_ID}/map", params=params).status_code == 422
+    assert map_client.get("/api/runs/nope/map").status_code == 404
+
+
 def test_export_downloads_the_run_workbook(client: TestClient) -> None:
     response = client.get(f"/api/runs/{RUN_ID}/export")
 

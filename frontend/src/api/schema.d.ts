@@ -238,6 +238,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Map
+         * @description Where each asset is and its result, plus region shapes when grouped, for the opportunity map.
+         */
+        get: operations["run_map_api_runs__run_id__map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/export": {
         parameters: {
             query?: never;
@@ -477,6 +497,57 @@ export interface components {
              */
             status?: "ok";
         };
+        /** MapAsset */
+        MapAsset: {
+            /** Asset Id */
+            asset_id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Zip Code */
+            zip_code?: string | null;
+            /** County Fips */
+            county_fips?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Scenario Id
+             * @description The replacement shown. "Unavailable" when the best can't be picked
+             */
+            scenario_id?: string | null;
+            /**
+             * Value
+             * @description The chosen metric. Null when it's missing
+             */
+            value?: number | null;
+            /** Cumulative Avoided Damage Usd */
+            cumulative_avoided_damage_usd?: number | null;
+            /** Net Present Value Usd */
+            net_present_value_usd?: number | null;
+        };
+        /** MapRegionValue */
+        MapRegionValue: {
+            /**
+             * Region Id
+             * @description 5-digit ZIP, 5-digit county FIPS, or 2-letter state
+             */
+            region_id: string;
+            /**
+             * Value
+             * @description Null when any asset in the region is missing a value
+             */
+            value?: number | null;
+            /** Asset Count */
+            asset_count: number;
+            /** Missing Count */
+            missing_count: number;
+            /**
+             * Replacement Mix
+             * @description Like "NEW_METAL: 3, NEW_TILE: 1"
+             */
+            replacement_mix: string;
+        };
         /**
          * MarketStudy
          * @description An experimental study of which roofs a homeowner would replace each year, and when.
@@ -567,6 +638,55 @@ export interface components {
             economic_replacements: number;
             /** Unknown Count */
             unknown_count: number;
+        };
+        /**
+         * OpportunityMap
+         * @description Where each asset is and its result, plus region shapes when grouped, for the map.
+         */
+        OpportunityMap: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "net_present_value_usd" | "cumulative_avoided_damage_usd";
+            /** Label */
+            label: string;
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "BEST" | "NEW_ASPHALT" | "NEW_METAL" | "NEW_TILE";
+            /**
+             * Region
+             * @enum {string}
+             */
+            region: "asset" | "zip" | "county" | "state";
+            /**
+             * Average
+             * @description Regions show the average per asset instead of the total
+             */
+            average: boolean;
+            /** Assets */
+            assets: components["schemas"]["MapAsset"][];
+            /**
+             * Regions
+             * @description Empty when region is asset
+             */
+            regions: components["schemas"]["MapRegionValue"][];
+            /**
+             * Unassigned Count
+             * @description Assets with no ID for the chosen region, left out of the regions
+             */
+            unassigned_count: number;
+            /**
+             * Boundaries
+             * @description GeoJSON FeatureCollection of the regions, each with a region_id property. Null when region is asset
+             */
+            boundaries?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * Portfolio
@@ -1179,6 +1299,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FragilityCurves"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_map_api_runs__run_id__map_get: {
+        parameters: {
+            query?: {
+                metric?: "net_present_value_usd" | "cumulative_avoided_damage_usd";
+                /** @description BEST picks each asset's highest-scoring replacement */
+                scenario?: "BEST" | "NEW_ASPHALT" | "NEW_METAL" | "NEW_TILE";
+                /** @description asset for one dot per asset, or group by ZIP, county, or state */
+                region?: "asset" | "zip" | "county" | "state";
+                /** @description Show regions' average per asset instead of their total */
+                average?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunityMap"];
                 };
             };
             /** @description Validation Error */
