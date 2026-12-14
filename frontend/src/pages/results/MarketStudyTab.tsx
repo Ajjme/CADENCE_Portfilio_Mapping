@@ -7,7 +7,6 @@ import {
   Alert,
   Button,
   Group,
-  Loader,
   NumberInput,
   Stack,
   Switch,
@@ -18,14 +17,23 @@ import { useMemo, useState } from 'react'
 import { ApiError, type Schemas } from '../../api/client'
 import { getMarketStudy, runMarketStudy } from '../../api/runs'
 import Chart from '../../components/Chart'
-import { COST_COLORS } from './labels'
+import { COST_COLORS, MATERIAL_COLORS } from './labels'
+import LoadingBlock from '../../components/LoadingBlock'
 
-// Same colors as the Streamlit roof stock chart.
+// The same material colors as every other chart.
 const MATERIALS: { id: string; label: string; color: string }[] = [
-  { id: 'OFFICIAL_ASPHALT', label: 'Asphalt', color: '#696f7b' },
-  { id: 'OFFICIAL_METAL', label: 'Metal', color: '#19817d' },
-  { id: 'OFFICIAL_TILE', label: 'Tile', color: '#c08b3a' },
-  { id: 'UNKNOWN', label: 'Unknown', color: '#b9bdc1' },
+  {
+    id: 'OFFICIAL_ASPHALT',
+    label: 'Asphalt',
+    color: MATERIAL_COLORS.OFFICIAL_ASPHALT,
+  },
+  {
+    id: 'OFFICIAL_METAL',
+    label: 'Metal',
+    color: MATERIAL_COLORS.OFFICIAL_METAL,
+  },
+  { id: 'OFFICIAL_TILE', label: 'Tile', color: MATERIAL_COLORS.OFFICIAL_TILE },
+  { id: 'UNKNOWN', label: 'Unknown', color: MATERIAL_COLORS.UNKNOWN },
 ]
 
 type MarketStudyTabProps = {
@@ -121,7 +129,7 @@ export default function MarketStudyTab({ run, assetId }: MarketStudyTabProps) {
             </Alert>
           )}
 
-          {saved.isPending && <Loader />}
+          {saved.isPending && <LoadingBlock />}
           {notRunYet && !calculate.isPending && (
             <Text>
               Run the Market Study to see results for these settings. Changing

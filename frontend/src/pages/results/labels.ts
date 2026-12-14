@@ -1,5 +1,4 @@
 // Names, colors, and number formats shared by the Results page tabs.
-// The colors match the Streamlit charts (SCENARIO_COLORS in ui/theme.py).
 import type { Schemas } from '../../api/client'
 
 // One replacement option's final results, for the portfolio or one asset.
@@ -15,21 +14,46 @@ export const SCENARIOS = [
 // The three options a roof can be replaced with.
 export const REPLACEMENTS = ['NEW_ASPHALT', 'NEW_METAL', 'NEW_TILE'] as const
 
-export const SCENARIO_COLORS: Record<string, string> = {
-  BASELINE_CURRENT: '#1e3a8a',
-  NEW_ASPHALT: '#424242',
-  NEW_METAL: '#607d8b',
-  NEW_TILE: '#8d6e63',
+// Every chart color in the app comes from these eight, built around CIRCAD's
+// colors (its logo blue and red, its copper and gold). Each set below was
+// checked so neighboring colors stay apart for colorblind readers too.
+const BLUE = '#3f6db0'
+const COPPER = '#c8541a'
+const TEAL = '#2a9d8f'
+const GOLD = '#c08410'
+const VIOLET = '#7a5cc0'
+const RED = '#b42f42'
+const GREEN = '#6b9a2e'
+const PINK = '#d0619a'
+// For what the other colors are compared against, like the installed roofs.
+const BASELINE_GRAY = '#8a909a'
+const UNKNOWN_GRAY = '#c4c8ce'
+
+// One color per roof material, used everywhere a material or the option that
+// installs it appears: asphalt is always blue, metal teal, and tile copper.
+export const MATERIAL_COLORS: Record<string, string> = {
+  OFFICIAL_ASPHALT: BLUE,
+  OFFICIAL_METAL: TEAL,
+  OFFICIAL_TILE: COPPER,
+  UNKNOWN: UNKNOWN_GRAY,
 }
 
-// Cost parts, in the same order and colors as the Streamlit cost chart.
+// The installed roofs are the baseline, so they're gray.
+export const SCENARIO_COLORS: Record<string, string> = {
+  BASELINE_CURRENT: BASELINE_GRAY,
+  NEW_ASPHALT: MATERIAL_COLORS.OFFICIAL_ASPHALT,
+  NEW_METAL: MATERIAL_COLORS.OFFICIAL_METAL,
+  NEW_TILE: MATERIAL_COLORS.OFFICIAL_TILE,
+}
+
+// Cost parts, in the order they stack.
 export const COST_COLORS: Record<string, string> = {
-  material_usd: '#65bfa2',
-  labor_usd: '#efb867',
-  repair_usd: '#dd7975',
-  loss_of_use_usd: '#83a7de',
-  disposal_usd: '#b7a0d7',
-  carbon_usd: '#d1c078',
+  material_usd: BLUE,
+  labor_usd: GOLD,
+  repair_usd: RED,
+  loss_of_use_usd: TEAL,
+  disposal_usd: VIOLET,
+  carbon_usd: GREEN,
 }
 
 // Roof materials by their official IDs.
@@ -39,20 +63,8 @@ export const MATERIAL_NAMES: Record<string, string> = {
   OFFICIAL_TILE: 'Tile',
 }
 
-// One color per asset when a chart shows several, the same order Plotly and
-// the Streamlit charts use.
-export const ASSET_COLORS = [
-  '#636efa',
-  '#ef553b',
-  '#00cc96',
-  '#ab63fa',
-  '#ffa15a',
-  '#19d3f3',
-  '#ff6692',
-  '#b6e880',
-  '#ff97ff',
-  '#fecb52',
-]
+// One color per asset when a chart shows several, in this order.
+export const ASSET_COLORS = [BLUE, COPPER, TEAL, GOLD, VIOLET, RED, GREEN, PINK]
 
 // The asset picker's value for the whole portfolio.
 export const PORTFOLIO = '__portfolio__'

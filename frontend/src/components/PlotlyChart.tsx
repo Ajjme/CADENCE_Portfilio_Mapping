@@ -2,6 +2,41 @@
 // loads this file (and Plotly) only when a chart first shows.
 import Plotly from 'plotly.js-basic-dist-min'
 import { useEffect, useRef } from 'react'
+import { CIRCAD } from '../theme'
+
+// The look every chart shares, matching the app: the app's fonts, navy titles
+// on the left, light gridlines, and no background. A chart's own layout
+// still wins wherever it sets something.
+const BODY_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+const AXIS = {
+  gridcolor: '#e6e8ee',
+  linecolor: '#c9ccd4',
+  zerolinecolor: '#c9ccd4',
+  tickcolor: '#c9ccd4',
+  ticks: 'outside' as const,
+  // Make room for the tick labels so the axis title never sits on top of them.
+  automargin: true,
+  title: { standoff: 12 },
+}
+const CHART_TEMPLATE: Plotly.Layout['template'] = {
+  layout: {
+    font: { family: BODY_FONT, color: CIRCAD.midnight, size: 13 },
+    title: {
+      font: {
+        family: 'Merriweather, Georgia, serif',
+        color: CIRCAD.navy,
+        size: 17,
+      },
+      x: 0,
+      xanchor: 'left',
+    },
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    xaxis: AXIS,
+    yaxis: AXIS,
+    hoverlabel: { font: { family: BODY_FONT } },
+  },
+}
 
 export type PlotlyChartProps = {
   data: Plotly.Data[]
@@ -23,6 +58,7 @@ export default function PlotlyChart({
       container.current,
       data,
       {
+        template: CHART_TEMPLATE,
         autosize: true,
         height,
         margin: { l: 70, r: 20, t: 40, b: 50 },

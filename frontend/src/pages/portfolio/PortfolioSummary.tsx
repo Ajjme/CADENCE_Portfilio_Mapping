@@ -33,7 +33,10 @@ export default function PortfolioSummary({ assets }: { assets: Asset[] }) {
           <Text size="xs" c="dimmed">
             {label}
           </Text>
-          <Text fw={700}>{value}</Text>
+          {/* Navy Merriweather, like the numbers on the Overview cards. */}
+          <Text size="lg" fw={700} ff="heading" c="navy">
+            {value}
+          </Text>
         </Paper>
       ))}
     </SimpleGrid>

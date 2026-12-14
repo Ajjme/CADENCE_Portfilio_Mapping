@@ -18,9 +18,7 @@ describe('App', () => {
 
   it('switches pages from the sidebar', async () => {
     renderApp()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Alternative Analysis Results' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Results' }))
     expect(
       screen.getByRole('heading', { name: 'Alternative Analysis Results' }),
     ).toBeInTheDocument()

@@ -1,7 +1,7 @@
 // Time series tab: one yearly result for each option, for the whole portfolio
 // or one asset. Net present value by default, and any other yearly metric
 // from the picker.
-import { Alert, Loader, Select, Stack, Text } from '@mantine/core'
+import { Alert, Select, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { Schemas } from '../../api/client'
@@ -9,6 +9,7 @@ import { getRunSeries } from '../../api/runs'
 import { getSettings } from '../../api/settings'
 import Chart from '../../components/Chart'
 import { SCENARIOS, SCENARIO_COLORS, scenarioLabel } from './labels'
+import LoadingBlock from '../../components/LoadingBlock'
 
 type TimeSeriesTabProps = {
   runId: string
@@ -40,7 +41,7 @@ export default function TimeSeriesTab({ runId, assetId }: TimeSeriesTabProps) {
         allowDeselect={false}
         maw={320}
       />
-      {series.isPending && <Loader />}
+      {series.isPending && <LoadingBlock />}
       {series.isError && (
         <Alert color="red" title="The time series can't be loaded">
           {series.error.message}

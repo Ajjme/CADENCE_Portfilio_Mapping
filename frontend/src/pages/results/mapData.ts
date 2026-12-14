@@ -9,9 +9,10 @@ import { formatUsd, scenarioLabel } from './labels'
 export type OpportunityMap = Schemas['OpportunityMap']
 export type MapRegion = OpportunityMap['region']
 
-export const LOSS_COLOR = '#b12a34'
+// CIRCAD's logo red for losses and a deep teal for gains.
+export const LOSS_COLOR = '#b42f42'
 export const ZERO_COLOR = '#f1f2ef'
-export const GAIN_COLOR = '#007c7a'
+export const GAIN_COLOR = '#1f7f75'
 // For assets and regions without a value.
 export const MISSING_COLOR = '#80858c'
 

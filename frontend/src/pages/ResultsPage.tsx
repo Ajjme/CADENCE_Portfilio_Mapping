@@ -1,16 +1,7 @@
 // Alternative Analysis Results - like the Streamlit results page.
 // Shows one run: pick the whole portfolio or one asset at the top, then read
 // the tabs. Each tab is its own file in pages/results/.
-import {
-  Alert,
-  Button,
-  Group,
-  Loader,
-  Select,
-  Stack,
-  Tabs,
-  Text,
-} from '@mantine/core'
+import { Alert, Button, Group, Select, Stack, Tabs, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getRun, getRunSummary, runExportUrl } from '../api/runs'
@@ -25,6 +16,7 @@ import RunInfoTab from './results/RunInfoTab'
 import TimeSeriesTab from './results/TimeSeriesTab'
 import WindHazardTab from './results/WindHazardTab'
 import { PORTFOLIO } from './results/labels'
+import LoadingBlock from '../components/LoadingBlock'
 
 type ResultsPageProps = {
   // The open run, or null before there is one.
@@ -71,7 +63,7 @@ function RunResults({
   // Which asset the tabs show, or PORTFOLIO for all of them.
   const [asset, setAsset] = useState<string>(PORTFOLIO)
 
-  if (run.isPending || summary.isPending) return <Loader />
+  if (run.isPending || summary.isPending) return <LoadingBlock />
   if (run.isError || summary.isError) {
     return (
       <Stack maw={560}>
