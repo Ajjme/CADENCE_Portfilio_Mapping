@@ -6,7 +6,6 @@ import {
   Alert,
   Box,
   Group,
-  Loader,
   SegmentedControl,
   Select,
   Stack,
@@ -36,6 +35,7 @@ import {
   type MapRegion,
   type OpportunityMap,
 } from './mapData'
+import LoadingBlock from '../../components/LoadingBlock'
 
 type Metric = OpportunityMap['metric']
 type Scenario = OpportunityMap['scenario']
@@ -160,7 +160,7 @@ export default function MapTab({ runId }: { runId: string }) {
         </Text>
       )}
 
-      {opportunities.isPending && <Loader />}
+      {opportunities.isPending && <LoadingBlock />}
       {opportunities.isError && (
         <Alert color="red" title="The map can't be loaded">
           {opportunities.error.message}

@@ -1,7 +1,7 @@
 // Roof fragility tab: the HAZUS curve each option used in one year, as modeled
 // building loss against wind speed. One asset's curves are colored by option.
 // For the portfolio, each asset gets a color and each option a line style.
-import { Alert, Loader, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Select, Stack, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { Schemas } from '../../api/client'
@@ -14,6 +14,7 @@ import {
   SCENARIO_COLORS,
   scenarioLabel,
 } from './labels'
+import LoadingBlock from '../../components/LoadingBlock'
 
 const DASHES = ['solid', 'dash', 'dot', 'dashdot'] as const
 
@@ -51,7 +52,7 @@ export default function FragilityTab({
         allowDeselect={false}
         maw={160}
       />
-      {fragility.isPending && <Loader />}
+      {fragility.isPending && <LoadingBlock />}
       {fragility.isError && (
         <Alert color="red" title="Roof fragility curves can't be loaded">
           {fragility.error.message}

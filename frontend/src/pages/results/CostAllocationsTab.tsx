@@ -1,12 +1,13 @@
 // Cost allocations tab: one year's costs for each option, split into material,
 // labor, expected repair, and the rest - the capital allocation chart.
-import { Alert, Loader, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Select, Stack, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { Schemas } from '../../api/client'
 import { getCostAllocations } from '../../api/runs'
 import Chart from '../../components/Chart'
 import { COST_COLORS, SCENARIOS, formatUsd, scenarioLabel } from './labels'
+import LoadingBlock from '../../components/LoadingBlock'
 
 type CostAllocationsTabProps = {
   runId: string
@@ -42,7 +43,7 @@ export default function CostAllocationsTab({
         allowDeselect={false}
         maw={160}
       />
-      {costs.isPending && <Loader />}
+      {costs.isPending && <LoadingBlock />}
       {costs.isError && (
         <Alert color="red" title="Cost allocations can't be loaded">
           {costs.error.message}

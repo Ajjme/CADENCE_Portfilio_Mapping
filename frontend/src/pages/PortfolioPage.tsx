@@ -27,6 +27,7 @@ import AssetTable from './portfolio/AssetTable'
 import PortfolioSummary from './portfolio/PortfolioSummary'
 import RunSettingsForm from './portfolio/RunSettingsForm'
 import { assetIdOf } from './portfolio/assets'
+import LoadingBlock from '../components/LoadingBlock'
 
 type PortfolioPageProps = {
   // Called with the new run's ID once a run finishes.
@@ -93,7 +94,7 @@ export default function PortfolioPage({ onRunFinished }: PortfolioPageProps) {
           </Stack>
         </Paper>
 
-        {portfolio === undefined && example.isPending && <Loader />}
+        {portfolio === undefined && example.isPending && <LoadingBlock />}
         {portfolio === undefined && example.isError && (
           <Alert color="red" title="The example workbook can't be loaded">
             {example.error.message} Is the backend running?

@@ -14,6 +14,7 @@ import {
 import { useMemo } from 'react'
 import type { Schemas } from '../../api/client'
 import Chart from '../../components/Chart'
+import { CIRCAD } from '../../theme'
 import {
   REPLACEMENTS,
   SCENARIO_COLORS,
@@ -80,15 +81,21 @@ function OptionCard({
     outcome?.event_cost_incomplete
 
   return (
-    <Paper withBorder p="md" radius="md">
+    // A copper bar along the top, like circad.org's accent color.
+    <Paper
+      withBorder
+      p="md"
+      radius="md"
+      style={{ borderTop: `3px solid ${CIRCAD.copper}` }}
+    >
       <Group justify="space-between" mb="xs">
         <Title order={4}>{scenarioLabel(scenarioId, portfolio)}</Title>
-        {isBest && <Badge color="green">Highest NPV</Badge>}
+        {isBest && <Badge color="navy">Highest NPV</Badge>}
       </Group>
       <Text size="sm" c="dimmed">
         Final NPV
       </Text>
-      <Text size="xl" fw={700} mb="sm">
+      <Text size="xl" fw={700} ff="heading" c="navy" mb="sm">
         {formatUsd(outcome?.net_present_value_usd)}
       </Text>
       <Stat

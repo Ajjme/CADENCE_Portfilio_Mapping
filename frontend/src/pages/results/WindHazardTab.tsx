@@ -1,13 +1,14 @@
 // Wind hazard tab: each asset's 3-second gust at the 10- to 500-year return
 // periods, at the CONUS404 grid cell it was matched to. The baseline by
 // default, or one modeled year's climate-scaled gusts.
-import { Alert, Loader, Select, Stack, Table, Text } from '@mantine/core'
+import { Alert, Select, Stack, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { Schemas } from '../../api/client'
 import { getWindReturnPeriods } from '../../api/runs'
 import Chart from '../../components/Chart'
 import { ASSET_COLORS } from './labels'
+import LoadingBlock from '../../components/LoadingBlock'
 
 // The year picker's value for the baseline gusts.
 const BASELINE = 'baseline'
@@ -50,7 +51,7 @@ export default function WindHazardTab({
         allowDeselect={false}
         maw={160}
       />
-      {wind.isPending && <Loader />}
+      {wind.isPending && <LoadingBlock />}
       {wind.isError && (
         <Alert color="red" title="Wind return periods can't be loaded">
           {wind.error.message}

@@ -1,6 +1,8 @@
 // Starts the app. MantineProvider gives every component the shared theme, and
 // QueryClientProvider lets any page load data from the backend with useQuery.
 import '@mantine/core/styles.css'
+// CIRCAD's heading font, bundled with the app so it loads without Google Fonts.
+import '@fontsource/merriweather/700.css'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
