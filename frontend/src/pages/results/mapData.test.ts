@@ -5,6 +5,8 @@ import {
   MISSING_COLOR,
   ZERO_COLOR,
   colorDomain,
+  combinedValue,
+  groupBySpot,
   mapLayer,
   mixColors,
   replacementMix,
@@ -76,8 +78,8 @@ describe('mapLayer', () => {
 
     expect(layer.kind).toBe('points')
     expect(layer.features.features.map((f) => f.properties)).toEqual([
-      { key: 'A-1', color: GAIN_COLOR },
-      { key: 'B-2', color: MISSING_COLOR },
+      { key: 'A-1', color: GAIN_COLOR, count: 1 },
+      { key: 'B-2', color: MISSING_COLOR, count: 1 },
     ])
     expect(layer.details['A-1']).toEqual({
       title: 'A-1',
@@ -85,6 +87,8 @@ describe('mapLayer', () => {
     })
     expect(layer.details['B-2'].lines[2]).toBe('NPV: Unavailable')
     expect(layer.bounds).toEqual([-80.5, 25.5, -78.9, 36])
+    expect(layer.domain).toBe(1000)
+    expect(layer.centers.features).toEqual([])
   })
 
   it('draws one shape per region, colored by its value', () => {
@@ -138,6 +142,39 @@ describe('mapLayer', () => {
       ],
     })
     expect(layer.bounds).toEqual([-79, 35.9, -78.8, 36.1])
+    // A dot at the middle of the ZIP, so it shows when zoomed out.
+    expect(layer.centers.features).toHaveLength(1)
+    const [center] = layer.centers.features
+    expect(center.properties).toEqual({ key: '27701', color: LOSS_COLOR })
+    expect(center.geometry.coordinates[0]).toBeCloseTo(-78.9)
+    expect(center.geometry.coordinates[1]).toBeCloseTo(36)
+  })
+
+  it('shares one dot between assets at the same spot', () => {
+    const neighbor = { ...ASSETS[0], asset_id: 'A-3', value: -400 }
+    const layer = mapLayer(
+      opportunityMap({ assets: [ASSETS[0], neighbor, ASSETS[1]] }),
+    )
+
+    const [shared, alone] = layer.features.features
+    expect(shared.properties.key).toBe('A-1|A-3')
+    expect(shared.properties.count).toBe(2)
+    // Colored by the combined value: 1,000 - 400 = 600, the most on the map.
+    expect(shared.properties.color).toBe(GAIN_COLOR)
+    expect(alone.properties.key).toBe('B-2')
+    expect(layer.details['A-1|A-3']).toEqual({
+      title: '2 assets at this spot',
+      lines: [
+        'A-1: New metal, $1,000',
+        'A-3: New metal, -$400',
+        'Combined Final NPV: $600',
+      ],
+    })
+  })
+
+  it('leaves a shared dot gray when any of its assets is missing a value', () => {
+    expect(combinedValue([ASSETS[0], ASSETS[1]])).toBeNull()
+    expect(groupBySpot([ASSETS[0], ASSETS[1], ASSETS[0]])).toHaveLength(2)
   })
 
   it('has nothing to fit when there are no regions', () => {

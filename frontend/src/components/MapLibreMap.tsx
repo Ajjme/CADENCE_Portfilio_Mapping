@@ -24,9 +24,17 @@ const BASE_TILES =
 setWorkerUrl(workerUrl)
 
 const RESULTS = 'results'
+const CENTERS = 'results-centers'
 const WIND = 'wind'
 // The results layers, so the image layer can go under them.
-const RESULT_LAYERS = ['results-fill', 'results-line', 'results-circle']
+const RESULT_LAYERS = [
+  'results-fill',
+  'results-line',
+  'results-circle',
+  'results-centers',
+]
+// Past this zoom, regions are big enough to see, so their center dots go away.
+const CENTERS_MAX_ZOOM = 7
 
 // A picture laid on the map at four corners: top left, top right, bottom
 // right, bottom left.
@@ -124,6 +132,7 @@ export default function MapLibreMap({
       if (current.getLayer(id)) current.removeLayer(id)
     }
     if (current.getSource(RESULTS)) current.removeSource(RESULTS)
+    if (current.getSource(CENTERS)) current.removeSource(CENTERS)
     current.addSource(RESULTS, { type: 'geojson', data: layer.features })
     if (layer.kind === 'points') {
       current.addLayer({
@@ -131,7 +140,8 @@ export default function MapLibreMap({
         type: 'circle',
         source: RESULTS,
         paint: {
-          'circle-radius': 8,
+          // A little bigger where several assets share the spot.
+          'circle-radius': ['case', ['>', ['get', 'count'], 1], 10, 8],
           'circle-color': ['get', 'color'],
           'circle-opacity': 0.95,
           'circle-stroke-color': '#ffffff',
@@ -150,6 +160,20 @@ export default function MapLibreMap({
         type: 'line',
         source: RESULTS,
         paint: { 'line-color': '#39434b', 'line-width': 1 },
+      })
+      // A dot at the middle of each region, on top, while zoomed out.
+      current.addSource(CENTERS, { type: 'geojson', data: layer.centers })
+      current.addLayer({
+        id: 'results-centers',
+        type: 'circle',
+        source: CENTERS,
+        maxzoom: CENTERS_MAX_ZOOM,
+        paint: {
+          'circle-radius': 6,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5,
+        },
       })
     }
     if (layer.bounds) {

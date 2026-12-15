@@ -34,7 +34,13 @@ const CHART_TEMPLATE: Plotly.Layout['template'] = {
     plot_bgcolor: 'rgba(0,0,0,0)',
     xaxis: AXIS,
     yaxis: AXIS,
-    hoverlabel: { font: { family: BODY_FONT } },
+    // White tooltips with dark text, instead of white text on each line's
+    // color, which is hard to read on the lighter colors like gold.
+    hoverlabel: {
+      bgcolor: '#ffffff',
+      bordercolor: '#c9ccd4',
+      font: { family: BODY_FONT, color: CIRCAD.midnight },
+    },
   },
 }
 

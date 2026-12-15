@@ -29,7 +29,6 @@ import {
   MISSING_COLOR,
   REGION_NAMES,
   ZERO_COLOR,
-  colorDomain,
   mapLayer,
   replacementMix,
   type MapRegion,
@@ -61,7 +60,8 @@ const GROUPS = [
 ]
 // The wind picker's value for no wind layer.
 const WIND_OFF = 'off'
-const WIND_OPACITY = 0.6
+// Light enough that state lines and place names show through.
+const WIND_OPACITY = 0.45
 
 export default function MapTab({ runId }: { runId: string }) {
   const [metric, setMetric] = useState<Metric>('net_present_value_usd')
@@ -175,7 +175,7 @@ export default function MapTab({ runId }: { runId: string }) {
           )}
           <MapView layer={layer} image={image} />
           <Group align="start" gap="xl">
-            <ValueLegend map={opportunities.data} />
+            <ValueLegend map={opportunities.data} domain={layer.domain} />
             {windImage && (
               <WindLegend period={windPeriod} bands={windImage.bands} />
             )}
@@ -209,13 +209,9 @@ function windOptions(legend?: WindMapLegend) {
   ]
 }
 
-// The red-to-teal scale, labeled at both ends and zero.
-function ValueLegend({ map }: { map: OpportunityMap }) {
-  const values =
-    map.region === 'asset'
-      ? map.assets.map((asset) => asset.value)
-      : map.regions.map((region) => region.value)
-  const domain = colorDomain(values)
+// The red-to-teal scale, labeled at both ends and zero. domain is the map's
+// own, so shared asset dots (colored by their total) fit the scale too.
+function ValueLegend({ map, domain }: { map: OpportunityMap; domain: number }) {
   return (
     <Stack gap={4} w={280}>
       <Text size="sm" fw={500}>
