@@ -6,7 +6,22 @@ Build a **Portfolio Decision Map**, an **NPV Explanation Bridge**, and a **Roof 
 
 CADENCE already has useful reporting charts. The next step is to connect geography, financial outcomes, and lifecycle timing into a coordinated decision workspace, not simply add more charts to the page.
 
-This is a design proposal, not an implementation or a validation of the underlying models. Review date: September 30, 2026.
+This is a design proposal, not an implementation or a validation of the underlying models. Review date: September 30, 2026. Updated December 15, 2026 with what the React rebuild has built so far (see below).
+
+## Built in the React App (December 2026)
+
+The app is being rebuilt in React (`frontend/`) with a FastAPI backend (`src/cadence/api/`). These views are live on the React app. Ideas from the November 10 meeting with Andrew are marked.
+
+| View | Where | Notes |
+| --- | --- | --- |
+| Opportunity map | Results / Map | Each asset, ZIP, county, or state colored by final NPV or avoided damage for the best replacement or one option, with a total or average per asset. The same selections and colors as the Streamlit maps. Assets at the same spot share one dot colored by their combined value, and small regions get a center dot when zoomed out. This is the map half of idea 1, without the linked scatterplot yet. |
+| Wind hazard overlay (Andrew) | Results / Map | Baseline 3-second gusts for any return period from 10 to 500 years, drawn under the assets in 5 mph bands from images on Cloudflare R2. Each return period has its own bands, cut at the 0.5th and 99.5th percentiles because a few cells have extreme fitted gusts. Built by `cadence.reference_data.wind_map`. |
+| Wind return periods | Results / Wind hazard | One line per asset across return periods, like the Streamlit chart. Intervals (Andrew) are not added yet - see below. |
+| Roof fragility curves (Andrew) | Results / Roof fragility | The fragility curve for the selected asset, or every asset's curves for the portfolio, with one line style per roof option. |
+
+**Still to build from Andrew's feedback:** intervals on the wind return period chart. The run results only carry the central gust for each return period, so the upper and lower bounds need to be carried through the pipeline first. Readiness **C** until they are.
+
+Visual changes since this proposal: the React app uses CIRCAD's colors and fonts (from circad.org), and one chart palette checked for colorblind readers. Asphalt is always blue, metal teal, and tile copper, with the installed roofs in gray. The Streamlit app keeps its own colors.
 
 ## Existing Foundation
 
@@ -213,7 +228,7 @@ Effort is relative: **S** is a focused chart addition, **M** includes a data hel
 
 ## Visual Direction
 
-- Retain CADENCE's existing brand header, roof-option colors, and shared theme. Make the analytical canvas quiet, with restrained grids and direct labels.
+- Keep the shared theme: in the React app, CIRCAD's colors and fonts in `frontend/src/theme.ts` and the roof-option colors in `frontend/src/pages/results/labels.ts`. Make the analytical canvas quiet, with restrained grids and direct labels.
 - Use color consistently within each semantic category: roof option, financial sign, and data status need separate legends. Do not casually recolor an option from one view to the next.
 - Favor aligned panels, small multiples, and full-width analytical sections over nested cards. Reserve framing for individual tools or genuinely separate items.
 - Use the application's existing icon system for selection, filtering, playback, reset, and export, with accessible names and tooltips. Avoid decorative icons that compete with the plotted data.

@@ -33,8 +33,13 @@ downloads the precomputed files. Runs aren't kept once the server stops.
 From this `CADENCE` folder, on one line:
 
 ```
-gcloud run deploy cadence-api --source . --region us-east1 --memory 2Gi --cpu 1 --max-instances 1 --timeout 1800 --allow-unauthenticated --set-env-vars CADENCE_DATA_URL=https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v1,CADENCE_API_ORIGINS=https://cadence-frontend.cadence-mapping.workers.dev
+gcloud run deploy cadence-api --source . --region us-east1 --memory 2Gi --cpu 1 --max-instances 1 --timeout 1800 --allow-unauthenticated --set-env-vars "CADENCE_DATA_URL=https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v1,CADENCE_API_ORIGINS=https://cadence-frontend.cadence-mapping.workers.dev"
 ```
+
+Keep the quotes around the `--set-env-vars` value. Without them, PowerShell
+splits it at the comma and joins the two settings into one with a space, so
+the backend gets a broken `CADENCE_DATA_URL` and crashes at startup trying to
+download its data. Command Prompt works either way.
 
 The first time, it asks to turn on the Cloud Run, Cloud Build, and Artifact
 Registry services and to create a place for the images. Answer yes to each.
