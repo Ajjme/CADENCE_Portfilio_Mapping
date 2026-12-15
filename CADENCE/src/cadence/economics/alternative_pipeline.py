@@ -33,6 +33,7 @@ from cadence.reference_data.fragility import (
     validate_fragility_curves,
 )
 from cadence.reference_data.year1_damage import _fragility_identity
+from cadence.run_log import begin, note
 from cadence.vulnerability.annual_damage import GUST_COLUMNS, build_annual_scenario_damage
 
 ALTERNATIVE_ANALYSIS_SCHEMA_VERSION = "v0.4.0"
@@ -49,6 +50,9 @@ def run_alternative_analysis_pipeline(
     climate_delta_path: Optional[Path] = None,
 ) -> Dict[str, object]:
     """Run and publish the four-scenario roof lifecycle analysis."""
+    # Progress lines for the logs (see cadence.run_log). A step that starts and
+    # never finishes is where a run died.
+    lines = begin("Scenario state and climate factors")
     paths = _source_paths(repository_root, climate_delta_path)
     service_lives = build_physical_service_life_lookup(
         paths["material_mass"], paths["mapping"], paths["class_map"]
@@ -66,6 +70,7 @@ def run_alternative_analysis_pipeline(
         paths["climate_delta"],
         _climate_factor_keys(annual_state, asset_scoped_damage),
     )
+    lines.done(f"{annual_state.height:,} asset-years")
     source_checksums = {
         name: _sha256(path) for name, path in paths.items()
     }
@@ -102,8 +107,10 @@ def run_alternative_analysis_pipeline(
         ):
             raise ValueError("cached fragility snapshot counts do not match metadata")
         cached["cache_hit"] = True
+        note(f"Reusing saved run {run_id}")
         return cached
 
+    lines = begin("Economics reference costs")
     annual_hazard_economics = annual_loss_of_use
     economics_manifest = run_economics_pipeline(
         assets,
@@ -117,6 +124,8 @@ def run_alternative_analysis_pipeline(
         hive_partitioning=False,
     )
     annual_option_costs = _apply_temporary_tile_cost_policy(annual_option_costs)
+    lines.done(f"{annual_option_costs.height:,} rows")
+    lines = begin("Fragility curves and annual damage")
     damage_state = annual_state.with_columns(
         pl.when(pl.col("scenario_id") == "NEW_TILE")
         .then(pl.lit("OFFICIAL_METAL"))
@@ -139,6 +148,8 @@ def run_alternative_analysis_pipeline(
         .otherwise(pl.col("scenario_material_id"))
         .alias("scenario_material_id")
     )
+    lines.done(f"{curves.height:,} curve points, {annual_damage.height:,} damage rows")
+    lines = begin("Disposal and carbon costs")
     material_mass = build_material_mass_lookup(
         paths["material_mass"], paths["mapping"], paths["class_map"]
     )
@@ -153,6 +164,8 @@ def run_alternative_analysis_pipeline(
         paths["mapping"],
         paths["class_map"],
     )
+    lines.done()
+    lines = begin("Lifecycle economics")
     annual_analysis = build_annual_alternative_economics(
         annual_state,
         annual_damage,
@@ -161,7 +174,9 @@ def run_alternative_analysis_pipeline(
         event_costs=event_costs,
     )
     summary = _build_summary(annual_analysis)
+    lines.done(f"{annual_analysis.height:,} rows")
 
+    lines = begin("Write results")
     _write_partitioned(annual_state, run_root / "annual_scenario_state")
     _write_partitioned(annual_damage, run_root / "annual_scenario_damage")
     _write_partitioned(annual_analysis, run_root / "annual_alternative_analysis")
@@ -171,6 +186,7 @@ def run_alternative_analysis_pipeline(
     summary.write_parquet(summary_path)
     report_path = run_root / "alternative_analysis_report.html"
     write_alternative_analysis_report(annual_analysis, report_path)
+    lines.done(f"run {run_id}")
 
     manifest = {
         "run_id": run_id,

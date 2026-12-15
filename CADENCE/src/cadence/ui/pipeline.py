@@ -14,6 +14,7 @@ from cadence.economics.contracts import EconomicsRunConfig
 from cadence.insurance.pipeline import publish_insurance
 from cadence.reference_data.economics_assets import build_economics_asset_features
 from cadence.reference_data.year1_damage import build_asset_scoped_damage
+from cadence.run_log import Step, begin, step
 from cadence.ui.paths import (
     ALTERNATIVE_RESULTS_ROOT,
     CADENCE_ROOT,
@@ -43,42 +44,54 @@ def run_portfolio_analysis(
     """Run the existing ingestion, damage, and alternative-analysis pipelines."""
     notify = progress or (lambda _stage, _message: None)
     work_root.mkdir(parents=True, exist_ok=True)
+    # The stage now running, so the next stage can close it in the logs.
+    running: list[Step] = []
 
-    notify("assets", "Building economics-ready asset features")
-    asset_manifest = build_economics_asset_features(
-        workbook_path,
-        CADENCE_ROOT,
-        work_root / "economics_assets.parquet",
-    )
+    def stage(key: str, message: str) -> None:
+        """Tell the page, and print the stage's start (and the last one's end) to the logs."""
+        if running:
+            running.pop().done()
+        notify(key, message)
+        running.append(begin(message))
 
-    notify("damage", "Calculating asset-scoped Year 1 damage")
-    damage_manifest = build_asset_scoped_damage(
-        workbook_path,
-        WIND_RETURN_PERIODS,
-        CLIMATE_ZONES,
-        FRAGILITY_ROOT,
-        RESULTS_ROOT / "year_1_expected_roof_damage",
-    )
+    # Progress lines for the logs, so a crash shows which step was running.
+    with step(f"Portfolio run ({workbook_path.name})"):
+        stage("assets", "Building economics-ready asset features")
+        asset_manifest = build_economics_asset_features(
+            workbook_path,
+            CADENCE_ROOT,
+            work_root / "economics_assets.parquet",
+        )
 
-    notify("alternatives", "Running lifecycle alternative analysis")
-    run_manifest = run_alternative_analysis_pipeline(
-        pl.read_parquet(_manifest_path(asset_manifest, "output_path")),
-        config if config is not None else load_economics_config(),
-        pl.read_parquet(_manifest_path(damage_manifest, "asset_results_path")),
-        CADENCE_ROOT,
-        FRAGILITY_ROOT,
-        ALTERNATIVE_RESULTS_ROOT,
-        climate_delta_path=CLIMATE_DELTA,
-    )
-    verified = verify_run_manifest(run_manifest)
-    notify("insurance", "Calculating run-linked wind-roof insurance results")
-    insurance_run = publish_insurance(
-        Path(verified["run_root"]),
-        verified["run_metadata"],
-        validate_portfolio(workbook_path).source,
-        sha256_file(workbook_path),
-        RESULTS_ROOT / "roof_insurance_analysis",
-    )
+        stage("damage", "Calculating asset-scoped Year 1 damage")
+        damage_manifest = build_asset_scoped_damage(
+            workbook_path,
+            WIND_RETURN_PERIODS,
+            CLIMATE_ZONES,
+            FRAGILITY_ROOT,
+            RESULTS_ROOT / "year_1_expected_roof_damage",
+        )
+
+        stage("alternatives", "Running lifecycle alternative analysis")
+        run_manifest = run_alternative_analysis_pipeline(
+            pl.read_parquet(_manifest_path(asset_manifest, "output_path")),
+            config if config is not None else load_economics_config(),
+            pl.read_parquet(_manifest_path(damage_manifest, "asset_results_path")),
+            CADENCE_ROOT,
+            FRAGILITY_ROOT,
+            ALTERNATIVE_RESULTS_ROOT,
+            climate_delta_path=CLIMATE_DELTA,
+        )
+        verified = verify_run_manifest(run_manifest)
+        stage("insurance", "Calculating run-linked wind-roof insurance results")
+        insurance_run = publish_insurance(
+            Path(verified["run_root"]),
+            verified["run_metadata"],
+            validate_portfolio(workbook_path).source,
+            sha256_file(workbook_path),
+            RESULTS_ROOT / "roof_insurance_analysis",
+        )
+        running.pop().done()
     return {
         "workbook_path": str(workbook_path.resolve()),
         "economics_ready_asset_path": asset_manifest["output_path"],
