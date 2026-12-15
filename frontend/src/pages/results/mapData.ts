@@ -2,7 +2,13 @@
 // dot per asset, or one colored shape per region, each with the details its
 // tooltip shows. Colors match the Streamlit map (render_results_map in
 // ui/results_map.py): red for losses, teal for gains, centered on zero.
-import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
+import type {
+  Feature,
+  FeatureCollection,
+  Geometry,
+  Point,
+  Position,
+} from 'geojson'
 import type { Schemas } from '../../api/client'
 import { formatUsd, scenarioLabel } from './labels'
 
@@ -25,15 +31,25 @@ export const REGION_NAMES: Record<Exclude<MapRegion, 'asset'>, string> = {
 // What the tooltip shows for one dot or shape: a bold first line, then details.
 export type MapDetails = { title: string; lines: string[] }
 
-// What the map draws. Each feature's properties hold its key (for looking up
-// its details) and its color.
+// Each dot or shape's key (for looking up its details), its color, and for
+// dots, how many assets share it.
+export type MapFeatureProps = { key: string; color: string; count?: number }
+
+// What the map draws.
 export type MapLayer = {
   kind: 'points' | 'regions'
-  features: FeatureCollection<Geometry, { key: string; color: string }>
+  features: FeatureCollection<Geometry, MapFeatureProps>
+  // For regions, a dot at the middle of each one, so small ZIPs still show
+  // when the map is zoomed out. Empty for assets.
+  centers: FeatureCollection<Point, MapFeatureProps>
   details: Record<string, MapDetails>
+  // The color scale runs from -domain to +domain, for the legend.
+  domain: number
   // West, south, east, north, to fit the map around everything drawn.
   bounds: [number, number, number, number] | null
 }
+
+type MapAsset = OpportunityMap['assets'][number]
 
 // The largest distance from zero among the values, so the color scale is the
 // same on both sides of zero. At least 1, so an all-zero map still has a scale.
@@ -89,36 +105,33 @@ export function replacementMix(mix: string) {
 // Everything the map draws for one backend reply.
 export function mapLayer(map: OpportunityMap): MapLayer {
   if (map.region === 'asset') {
-    const domain = colorDomain(map.assets.map((asset) => asset.value))
-    const features: Feature<Geometry, { key: string; color: string }>[] =
-      map.assets.map((asset) => ({
+    // Assets at exactly the same spot share one dot, colored by their combined
+    // value, so none hides under another.
+    const spots = groupBySpot(map.assets)
+    const domain = colorDomain(spots.map(combinedValue))
+    const features: Feature<Geometry, MapFeatureProps>[] = spots.map(
+      (assets) => ({
         type: 'Feature' as const,
         geometry: {
           type: 'Point' as const,
-          coordinates: [asset.longitude, asset.latitude],
+          coordinates: [assets[0].longitude, assets[0].latitude],
         },
         properties: {
-          key: asset.asset_id,
-          color: valueColor(asset.value, domain),
+          key: spotKey(assets),
+          color: valueColor(combinedValue(assets), domain),
+          count: assets.length,
         },
-      }))
+      }),
+    )
     const details = Object.fromEntries(
-      map.assets.map((asset) => [
-        asset.asset_id,
-        {
-          title: asset.asset_id,
-          lines: [
-            `Replacement: ${asset.scenario_id ? scenarioLabel(asset.scenario_id, false) : 'Unavailable'}`,
-            `Avoided damage: ${formatUsd(asset.cumulative_avoided_damage_usd)}`,
-            `NPV: ${formatUsd(asset.net_present_value_usd)}`,
-          ],
-        },
-      ]),
+      spots.map((assets) => [spotKey(assets), spotDetails(assets, map.label)]),
     )
     return {
       kind: 'points',
       features: { type: 'FeatureCollection', features },
+      centers: { type: 'FeatureCollection', features: [] },
       details,
+      domain,
       bounds: boundsOf(
         map.assets.map((asset) => [asset.longitude, asset.latitude]),
       ),
@@ -159,13 +172,89 @@ export function mapLayer(map: OpportunityMap): MapLayer {
       },
     ]),
   )
+  // The middle of each region's outline, for its dot.
+  const centers: Feature<Point, MapFeatureProps>[] = features.flatMap(
+    (feature) => {
+      const box = boundsOf(positions(feature.geometry))
+      return box
+        ? [
+            {
+              type: 'Feature' as const,
+              geometry: {
+                type: 'Point' as const,
+                coordinates: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2],
+              },
+              properties: feature.properties,
+            },
+          ]
+        : []
+    },
+  )
   return {
     kind: 'regions',
     features: { type: 'FeatureCollection', features },
+    centers: { type: 'FeatureCollection', features: centers },
     details,
+    domain,
     bounds: boundsOf(
       features.flatMap((feature) => positions(feature.geometry)),
     ),
+  }
+}
+
+// Assets grouped by their exact coordinates, in the order they first appear.
+export function groupBySpot(assets: MapAsset[]): MapAsset[][] {
+  const spots = new Map<string, MapAsset[]>()
+  for (const asset of assets) {
+    const key = `${asset.longitude},${asset.latitude}`
+    spots.set(key, [...(spots.get(key) ?? []), asset])
+  }
+  return [...spots.values()]
+}
+
+// The assets' values added up, or null when any is missing, the same rule as
+// a region's total.
+export function combinedValue(assets: MapAsset[]) {
+  let total = 0
+  for (const asset of assets) {
+    if (asset.value === null || asset.value === undefined) return null
+    total += asset.value
+  }
+  return total
+}
+
+function spotKey(assets: MapAsset[]) {
+  return assets.map((asset) => asset.asset_id).join('|')
+}
+
+function replacementName(asset: MapAsset) {
+  return asset.scenario_id
+    ? scenarioLabel(asset.scenario_id, false)
+    : 'Unavailable'
+}
+
+// One asset's tooltip, or for a shared spot, a line per asset and the total.
+function spotDetails(assets: MapAsset[], label: string): MapDetails {
+  if (assets.length === 1) {
+    const [asset] = assets
+    return {
+      title: asset.asset_id,
+      lines: [
+        `Replacement: ${replacementName(asset)}`,
+        `Avoided damage: ${formatUsd(asset.cumulative_avoided_damage_usd)}`,
+        `NPV: ${formatUsd(asset.net_present_value_usd)}`,
+      ],
+    }
+  }
+  return {
+    title: `${assets.length} assets at this spot`,
+    lines: [
+      ...assets.map(
+        (asset) =>
+          `${asset.asset_id}: ${replacementName(asset)}, ${formatUsd(asset.value)}`,
+      ),
+      `Combined ${label}: ${formatUsd(combinedValue(assets))}`,
+    ],
   }
 }
 
