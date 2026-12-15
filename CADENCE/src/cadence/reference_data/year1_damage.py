@@ -21,6 +21,7 @@ from cadence.reference_data.fragility import (
     load_terrain_averaged_curve,
 )
 from cadence.reference_data.precomputed import FRAGILITY_FILE, WIND_FILE, precomputed_file
+from cadence.run_log import begin, note
 from cadence.vulnerability.expected_damage import (
     MPS_TO_MPH,
     RETURN_PERIODS,
@@ -273,10 +274,13 @@ def build_asset_scoped_damage(
     sheet_name: str = "Sheet1",
 ) -> Dict[str, object]:
     """Run the repeatable asset-scoped pipeline and publish lookup/results/manifest."""
+    # Progress lines for the logs (see cadence.run_log).
+    lines = begin("Match assets to the wind grid and climate zones")
     assets = attach_climate_zones(
         attach_nearest_wind_grid(read_asset_workbook(asset_workbook_path, sheet_name), wind_csv_path),
         climate_zone_path,
     )
+    lines.done(f"{assets.height:,} assets")
     fragility_identity = _fragility_identity(assets, fragility_root)
     calculation_cache_key = _cache_key(assets, fragility_identity)
     asset_run_key = _asset_run_key(assets)
@@ -287,6 +291,7 @@ def build_asset_scoped_damage(
     asset_results_path = run_root / "asset_material_damage_results.parquet"
     manifest_path = run_root / "build_manifest.json"
     if asset_results_path.is_file() and manifest_path.is_file():
+        note("Reusing saved Year 1 damage for these assets")
         return json.loads(manifest_path.read_text(encoding="utf-8"))
 
     if lookup_path.is_file():
@@ -294,7 +299,9 @@ def build_asset_scoped_damage(
         asset_results = _join_asset_results(assets, lookup)
         calculation_cache_hit = True
     else:
+        lines = begin("Year 1 damage")
         lookup, asset_results = calculate_asset_damage(assets, fragility_root)
+        lines.done(f"{lookup.height:,} locations")
         cache_root.mkdir(parents=True, exist_ok=True)
         _atomic_write_parquet(lookup, lookup_path)
         calculation_cache_hit = False
