@@ -176,6 +176,43 @@ def test_attaches_distinct_locations_to_distinct_wind_cells(tmp_path: Path) -> N
     )
 
 
+def _wind_with_water(path: Path) -> None:
+    """A water cell right next to the asset and a land cell a little farther away."""
+    wind_rows = {
+        "lat_idx": [1, 2],
+        "lon_idx": [10, 11],
+        "latitude": [32.0, 32.05],
+        "longitude": [-80.0, -80.05],
+        "converged": [1, 1],
+        "water": [1, 0],
+    }
+    wind_rows.update({column: [60.0, 30.0] for column in GUST_COLUMNS})
+    pl.DataFrame(wind_rows).write_csv(path)
+
+
+def test_attaches_the_nearest_land_cell_when_the_grid_has_a_water_flag(tmp_path: Path) -> None:
+    wind_path = tmp_path / "wind.csv"
+    _wind_with_water(wind_path)
+    assets = pl.DataFrame({"asset_id": ["A-1"], "latitude": [32.001], "longitude": [-80.001]})
+
+    attached = attach_nearest_wind_grid(assets, wind_path)
+
+    assert attached["wind_grid_id"].to_list() == [2 * 65_536 + 11]
+    assert attached["rp_10_3sec_gust"].to_list() == pytest.approx([30.0 * MPS_TO_MPH])
+
+
+def test_pipeline_match_also_skips_water_cells(tmp_path: Path) -> None:
+    from cadence.vulnerability.pipeline import attach_nearest_wind_grid as pipeline_attach
+
+    wind_path = tmp_path / "wind.csv"
+    _wind_with_water(wind_path)
+    assets = pl.DataFrame({"asset_id": ["A-1"], "latitude": [32.001], "longitude": [-80.001]})
+
+    attached = pipeline_attach(assets, wind_path)
+
+    assert attached["rp_10_3sec_gust"].to_list() == pytest.approx([30.0 * MPS_TO_MPH])
+
+
 def test_rejects_nonfinite_wind_values(tmp_path: Path) -> None:
     wind_path = tmp_path / "wind.csv"
     wind_rows = {

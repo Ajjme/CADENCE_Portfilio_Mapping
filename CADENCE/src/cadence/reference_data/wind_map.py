@@ -5,8 +5,11 @@ return period gets its own bands, so the 10-year map isn't washed out by the
 500-year range. A few cells have extreme fitted gusts (near 0 or over 300 mph),
 so the bands stop at the 0.5th and 99.5th percentiles and the first and last
 bands hold everything beyond them. The gusts come from wind_return_periods.parquet, and each pixel takes the gust of
-its nearest grid cell, the same match the pipeline makes for each asset, so the
-color under an asset is the gust its results use.
+its nearest grid cell. When the grid has a water flag, pixels whose nearest cell is over water are
+left see-through and the bands come from land cells only, since the fitted gusts over the open
+ocean are implausible and assets match to the nearest land cell (wind_grid.py). So the color
+under an asset is the gust its results use, except within a couple of km of the coast, where
+the asset's land cell can be a little farther than the nearest cell.
 
 The images are drawn in Web Mercator, the projection web maps use, so MapLibre
 can lay them on the map as they are. They live on Cloudflare R2 next to the
@@ -40,6 +43,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 from cadence.reference_data.precomputed import WIND_FILE, precomputed_root
+from cadence.reference_data.wind_grid import WATER_COLUMN, water_columns
 from cadence.reference_data.year1_damage import GUST_COLUMNS
 from cadence.ui.paths import CADENCE_ROOT
 from cadence.vulnerability import MPS_TO_MPH
@@ -178,7 +182,7 @@ def build_wind_map(
     if not wind_path.is_file():
         raise FileNotFoundError(f"{wind_path} is missing - start the app or backend once to download it")
     started = time.perf_counter()
-    wind = pd.read_parquet(wind_path, columns=["latitude", "longitude", *GUST_COLUMNS])
+    wind = pd.read_parquet(wind_path, columns=["latitude", "longitude", *GUST_COLUMNS, *water_columns(wind_path)])
     gusts = wind[list(GUST_COLUMNS)] * MPS_TO_MPH
     if not np.isfinite(gusts.to_numpy()).all() or not np.isfinite(wind[["latitude", "longitude"]].to_numpy()).all():
         raise ValueError("wind grid has missing coordinates or gusts")
@@ -187,6 +191,14 @@ def build_wind_map(
     south, north = float(wind["latitude"].min()), float(wind["latitude"].max())
     longitudes, latitudes, bottom_edge = pixel_grid(west, south, east, north, width)
     cells = nearest_cells(wind, longitudes, latitudes)
+    land = np.ones(len(wind), dtype=bool)
+    if WATER_COLUMN in wind:
+        land = wind[WATER_COLUMN].to_numpy() == 0
+        if not land.any():
+            raise ValueError("wind grid has no land cells")
+        over_water = cells >= 0
+        over_water[over_water] = ~land[cells[over_water]]
+        cells[over_water] = -1
     print(f"[wind map] matched {cells.size:,} pixels to grid cells ({time.perf_counter() - started:.0f} s)", flush=True)
 
     output = precomputed / MAP_DIRNAME
@@ -194,7 +206,7 @@ def build_wind_map(
     for column in GUST_COLUMNS:
         period = return_period(column)
         values = gusts[column].to_numpy()
-        edges = band_edges(values)
+        edges = band_edges(values[land])
         colors = band_colors(len(edges) - 1)
         name = f"{LAYER_NAME}_rp{period}.png"
         write_palette_png(output / name, band_image(values, cells, edges), colors)

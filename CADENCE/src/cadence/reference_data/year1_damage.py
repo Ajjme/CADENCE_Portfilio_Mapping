@@ -21,6 +21,7 @@ from cadence.reference_data.fragility import (
     load_terrain_averaged_curve,
 )
 from cadence.reference_data.precomputed import FRAGILITY_FILE, WIND_FILE, precomputed_file
+from cadence.reference_data.wind_grid import land_cells, water_columns
 from cadence.run_log import begin, note
 from cadence.vulnerability.expected_damage import (
     MPS_TO_MPH,
@@ -113,8 +114,11 @@ def read_asset_workbook(path: Path, sheet_name: str = "Sheet1") -> pl.DataFrame:
 
 
 def attach_nearest_wind_grid(assets: pl.DataFrame, wind_csv_path: Path) -> pl.DataFrame:
-    """Attach the nearest CONUS404 center and six gust return levels to each asset."""
-    wind = read_wind_grid(wind_csv_path)
+    """Attach the nearest CONUS404 land center and six gust return levels to each asset.
+
+    Cells over water are skipped when the grid has a water flag (wind_grid.py).
+    """
+    wind = land_cells(read_wind_grid(wind_csv_path))
     wind = wind.with_columns(
         *(pl.col(column).mul(MPS_TO_MPH).alias(column) for column in GUST_COLUMNS)
     )
@@ -157,7 +161,7 @@ def attach_nearest_wind_grid(assets: pl.DataFrame, wind_csv_path: Path) -> pl.Da
 
 
 def read_wind_grid(wind_csv_path: Path) -> pl.DataFrame:
-    """Read the grid, coordinates, and gust return levels (m/s).
+    """Read the grid, coordinates, gust return levels (m/s), and the water flag if there is one.
 
     Uses Data/Precomputed/wind_return_periods.parquet when it is there (about
     40 MB instead of the 551 MB CSV), and the CSV otherwise. wind_csv_path is
@@ -166,8 +170,8 @@ def read_wind_grid(wind_csv_path: Path) -> pl.DataFrame:
     columns = ["lat_idx", "lon_idx", "latitude", "longitude", *GUST_COLUMNS, "converged"]
     compact = precomputed_file(wind_csv_path.resolve().parents[1], WIND_FILE)
     if compact is None:
-        return pl.read_csv(wind_csv_path, columns=columns)
-    return pl.read_parquet(compact, columns=columns).with_columns(
+        return pl.read_csv(wind_csv_path, columns=columns + water_columns(wind_csv_path))
+    return pl.read_parquet(compact, columns=columns + water_columns(compact)).with_columns(
         pl.col("lat_idx", "lon_idx").cast(pl.Int64),
         pl.col(list(GUST_COLUMNS)).cast(pl.Float64),
     )

@@ -44,6 +44,7 @@ from cadence.reference_data.fragility import (
     MATERIAL_PROXY_IDS,
     TERRAIN_LABELS,
 )
+from cadence.reference_data.wind_grid import water_columns
 from cadence.reference_data.year1_damage import GUST_COLUMNS, VALID_CLIMATE_ZONES
 from cadence.reference_data.precomputed import (
     FRAGILITY_FILE,
@@ -92,14 +93,16 @@ def source_paths(cadence_root: Path = CADENCE_ROOT) -> Dict[str, Path]:
 
 
 def build_wind(source: Path, output: Path) -> Dict[str, object]:
-    """Keep the grid, coordinates, gust columns, and convergence flag as Parquet.
+    """Keep the grid, coordinates, gust columns, convergence flag, and water flag (when the
+    CSV has one) as Parquet.
 
     Gusts stay in m/s like the CSV (the pipeline converts to mph after reading)
     and are stored as float32. Coordinates stay float64 so every asset still
     snaps to the same nearest grid cell.
     """
     _require_downloaded(source)
-    wind = pl.read_csv(source, columns=list(WIND_SOURCE_COLUMNS))
+    water = water_columns(source)
+    wind = pl.read_csv(source, columns=[*WIND_SOURCE_COLUMNS, *water])
     finite_columns = ["latitude", "longitude", *GUST_COLUMNS]
     if wind.filter(pl.any_horizontal(~pl.col(name).is_finite() for name in finite_columns)).height:
         raise ValueError("wind grid contains non-finite coordinates or gust return levels")
@@ -112,6 +115,7 @@ def build_wind(source: Path, output: Path) -> Dict[str, object]:
         pl.col("longitude").cast(pl.Float64),
         *(pl.col(name).cast(pl.Float32) for name in GUST_COLUMNS),
         pl.col("converged"),
+        *(pl.col(name).cast(pl.Int8) for name in water),
     ).sort("lat_idx", "lon_idx")
     original = wind.sort("lat_idx", "lon_idx")
     rounding = max(
@@ -124,6 +128,7 @@ def build_wind(source: Path, output: Path) -> Dict[str, object]:
         "columns": compact.columns,
         "gust_units": "m/s, same as the source CSV",
         "max_gust_rounding_mps": rounding,
+        "water_flag": bool(water),
     }
 
 
