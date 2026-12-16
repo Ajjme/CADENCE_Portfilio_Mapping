@@ -9,6 +9,7 @@ import {
   groupBySpot,
   mapLayer,
   mixColors,
+  regionCenter,
   replacementMix,
   valueColor,
   type OpportunityMap,
@@ -146,8 +147,9 @@ describe('mapLayer', () => {
     expect(layer.centers.features).toHaveLength(1)
     const [center] = layer.centers.features
     expect(center.properties).toEqual({ key: '27701', color: LOSS_COLOR })
-    expect(center.geometry.coordinates[0]).toBeCloseTo(-78.9)
-    expect(center.geometry.coordinates[1]).toBeCloseTo(36)
+    // the triangle's centroid, inside it
+    expect(center.geometry.coordinates[0]).toBeCloseTo(-78.8667, 3)
+    expect(center.geometry.coordinates[1]).toBeCloseTo(35.9667, 3)
   })
 
   it('shares one dot between assets at the same spot', () => {
@@ -193,4 +195,78 @@ it('names the replacements in a region mix', () => {
   expect(replacementMix('NEW_ASPHALT: 2, Unavailable: 1')).toBe(
     'New asphalt: 2, Unavailable: 1',
   )
+})
+
+describe('regionCenter', () => {
+  // A Panhandle along the top and a peninsula down the east side, like
+  // Florida. The middle of its bounding box (-83.8, 28) is outside it.
+  const florida: GeoJSON.Polygon = {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [-87.6, 30],
+        [-82, 30],
+        [-82, 25],
+        [-80, 25],
+        [-80, 31],
+        [-87.6, 31],
+        [-87.6, 30],
+      ],
+    ],
+  }
+
+  it('puts the dot inside a shape whose box middle is outside it', () => {
+    const [longitude, latitude] = regionCenter(florida)!
+    // the shape's centroid (-82.2, 28.8) is also outside, west of the
+    // peninsula, so the dot goes in the middle of the peninsula at that latitude
+    expect(longitude).toBeCloseTo(-81)
+    expect(latitude).toBeCloseTo(28.8, 1)
+  })
+
+  it('uses the centroid when it is inside', () => {
+    const square: GeoJSON.Polygon = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-80, 30],
+          [-78, 30],
+          [-78, 32],
+          [-80, 32],
+          [-80, 30],
+        ],
+      ],
+    }
+    const [longitude, latitude] = regionCenter(square)!
+    expect(longitude).toBeCloseTo(-79)
+    expect(latitude).toBeCloseTo(31)
+  })
+
+  it('uses the largest piece of a region in several pieces', () => {
+    const islands: GeoJSON.MultiPolygon = {
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [-70, 40],
+            [-69.9, 40],
+            [-69.9, 40.1],
+            [-70, 40.1],
+            [-70, 40],
+          ],
+        ],
+        [
+          [
+            [-80, 30],
+            [-78, 30],
+            [-78, 32],
+            [-80, 32],
+            [-80, 30],
+          ],
+        ],
+      ],
+    }
+    const [longitude, latitude] = regionCenter(islands)!
+    expect(longitude).toBeCloseTo(-79)
+    expect(latitude).toBeCloseTo(31)
+  })
 })
