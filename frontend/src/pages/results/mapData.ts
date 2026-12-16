@@ -172,18 +172,15 @@ export function mapLayer(map: OpportunityMap): MapLayer {
       },
     ]),
   )
-  // The middle of each region's outline, for its dot.
+  // A point inside each region's outline, for its dot.
   const centers: Feature<Point, MapFeatureProps>[] = features.flatMap(
     (feature) => {
-      const box = boundsOf(positions(feature.geometry))
-      return box
+      const center = regionCenter(feature.geometry)
+      return center
         ? [
             {
               type: 'Feature' as const,
-              geometry: {
-                type: 'Point' as const,
-                coordinates: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2],
-              },
+              geometry: { type: 'Point' as const, coordinates: center },
               properties: feature.properties,
             },
           ]
@@ -259,6 +256,120 @@ function spotDetails(assets: MapAsset[], label: string): MapDetails {
 }
 
 // Every point in a geometry, at any depth.
+// A point inside a region, for its dot. The middle of the bounding box can
+// fall outside the shape (Florida's is in the Gulf, because the Panhandle
+// stretches it west), so this takes the region's largest piece, uses its
+// centroid when that's inside it, and otherwise the middle of the widest
+// stretch of the piece along the centroid's latitude.
+export function regionCenter(geometry: Geometry): Position | null {
+  const piece = largestPolygon(geometry)
+  if (!piece) {
+    const box = boundsOf(positions(geometry))
+    return box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : null
+  }
+  const centroid = ringCentroid(piece[0])
+  if (insidePolygon(centroid, piece)) return centroid
+  return widestStretchMiddle(piece, centroid[1]) ?? centroid
+}
+
+function largestPolygon(geometry: Geometry): Position[][] | null {
+  const polygons =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates]
+      : geometry.type === 'MultiPolygon'
+        ? geometry.coordinates
+        : []
+  let largest: Position[][] | null = null
+  let largestArea = 0
+  for (const polygon of polygons) {
+    if (polygon.length === 0 || polygon[0].length < 3) continue
+    const area = Math.abs(signedArea(polygon[0]))
+    if (largest === null || area > largestArea) {
+      largest = polygon
+      largestArea = area
+    }
+  }
+  return largest
+}
+
+// Shoelace formula, in squared degrees. Good enough to compare pieces of one region.
+function signedArea(ring: Position[]) {
+  let area = 0
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i]
+    const [x2, y2] = ring[(i + 1) % ring.length]
+    area += x1 * y2 - x2 * y1
+  }
+  return area / 2
+}
+
+function ringCentroid(ring: Position[]): Position {
+  const area = signedArea(ring)
+  if (area === 0) {
+    const box = boundsOf(ring)!
+    return [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]
+  }
+  let x = 0
+  let y = 0
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i]
+    const [x2, y2] = ring[(i + 1) % ring.length]
+    const cross = x1 * y2 - x2 * y1
+    x += (x1 + x2) * cross
+    y += (y1 + y2) * cross
+  }
+  return [x / (6 * area), y / (6 * area)]
+}
+
+// Ray casting: inside the outer ring and not in a hole.
+function insidePolygon(point: Position, polygon: Position[][]) {
+  return (
+    insideRing(point, polygon[0]) &&
+    !polygon.slice(1).some((hole) => insideRing(point, hole))
+  )
+}
+
+function insideRing([x, y]: Position, ring: Position[]) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      inside = !inside
+    }
+  }
+  return inside
+}
+
+// Where a horizontal line crosses the piece's outlines, in pairs that bound
+// the stretches inside it. Returns the middle of the widest stretch.
+function widestStretchMiddle(
+  polygon: Position[][],
+  latitude: number,
+): Position | null {
+  const crossings: number[] = []
+  for (const ring of polygon) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i]
+      const [xj, yj] = ring[j]
+      if (yi > latitude !== yj > latitude) {
+        crossings.push(((xj - xi) * (latitude - yi)) / (yj - yi) + xi)
+      }
+    }
+  }
+  crossings.sort((a, b) => a - b)
+  let best: Position | null = null
+  let widest = 0
+  for (let k = 0; k + 1 < crossings.length; k += 2) {
+    const width = crossings[k + 1] - crossings[k]
+    if (width > widest) {
+      widest = width
+      best = [(crossings[k] + crossings[k + 1]) / 2, latitude]
+    }
+  }
+  return best
+}
+
 function positions(geometry: Geometry): Position[] {
   switch (geometry.type) {
     case 'Point':
