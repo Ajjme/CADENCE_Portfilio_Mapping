@@ -122,6 +122,27 @@ def test_build_wind_map_colors_each_pixel_by_its_nearest_cell(tmp_path):
     assert len(palette) == 3 * (len(image["bands"]) + 1)
 
 
+def test_build_wind_map_leaves_water_see_through_and_bands_land_only(tmp_path):
+    wind = _wind_grid()
+    # the eastern half is water, with gusts far above the land's
+    wind["water"] = (wind["lon_idx"] >= 10).astype("int8")
+    for column in GUST_COLUMNS:
+        wind.loc[wind["water"] == 1, column] = 400 / MPS_TO_MPH
+    wind.to_parquet(tmp_path / "wind_return_periods.parquet")
+    legend = wind_map.build_wind_map(tmp_path, width=200)
+
+    image = legend["images"]["100"]
+    assert image["bands"][-1]["high_mph"] < 200
+    pixels, _, _ = _read_palette_png(tmp_path / wind_map.MAP_DIRNAME / image["file"])
+    (west, north), _, (east, _), _ = legend["coordinates"]
+    longitudes, latitudes, _ = wind_map.pixel_grid(west, 25.0, east, north, 200)
+    middle_row = len(latitudes) // 2
+    water_side = longitudes > -81.0 + 10 * 0.04
+    land_side = longitudes < -81.0 + 9 * 0.04
+    assert (pixels[middle_row, water_side] == 0).all()
+    assert (pixels[middle_row, land_side] > 0).all()
+
+
 def test_build_wind_map_needs_the_wind_file(tmp_path):
     with pytest.raises(FileNotFoundError, match="wind_return_periods.parquet"):
         wind_map.build_wind_map(tmp_path)

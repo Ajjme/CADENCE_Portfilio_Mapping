@@ -13,18 +13,20 @@
         "rp_100_3sec_gust",
         "rp_200_3sec_gust",
         "rp_500_3sec_gust",
-        "converged"
+        "converged",
+        "water"
       ],
       "gust_units": "m/s, same as the source CSV",
-      "max_gust_rounding_mps": 7.61718749231477e-06,
+      "max_gust_rounding_mps": 2.8710937499454303e-05,
+      "water_flag": true,
       "file": "wind_return_periods.parquet",
-      "bytes": 40863280,
-      "seconds": 1.7,
+      "bytes": 38042543,
+      "seconds": 0.5,
       "sources": {
         "wind": {
           "path": "Data/Wind_Return_Periods/gev_return_periods.csv",
-          "bytes": 551189043,
-          "modified": "2026-11-07T01:40:22.880172+00:00"
+          "bytes": 461631610,
+          "modified": "2026-12-16T21:34:44.013238+00:00"
         }
       }
     },
@@ -105,6 +107,6 @@
   },
   "precompute_version": "v1",
   "fragility_mapping_version": "v1.0.0",
-  "updated_at": "2026-11-07T21:29:24.046214+00:00",
-  "cadence_commit": "ae69cb84b70490d4e57553a4f98d7c50a7ddabdd"
+  "updated_at": "2026-12-16T21:39:24.750001+00:00",
+  "cadence_commit": "4c59bcd4bf6244fc4cea65a953736624d58041ec"
 }

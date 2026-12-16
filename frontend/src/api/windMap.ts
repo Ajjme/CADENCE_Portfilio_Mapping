@@ -6,7 +6,7 @@
 // Where the images and legend file are. Set VITE_WIND_MAP_URL to use another copy.
 export const WIND_MAP_URL: string =
   import.meta.env.VITE_WIND_MAP_URL ??
-  'https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v1/map'
+  'https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v2/map'
 
 // One 5 mph band of gusts and its color. The first band also covers lower
 // gusts, and the last band higher ones.

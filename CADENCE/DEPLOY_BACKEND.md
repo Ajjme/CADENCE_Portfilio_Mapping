@@ -11,7 +11,7 @@ in this folder. The frontend on Cloudflare calls it.
 | CPU | 1 | |
 | Max instances | 1 | Keeps a run and its Results on the same server, since each server has its own disk |
 | Request timeout | 30 minutes | Runs and the Market Study can take several minutes |
-| `CADENCE_DATA_URL` | The R2 `precomputed/v1` address | Where the backend downloads the precomputed files when it starts |
+| `CADENCE_DATA_URL` | The R2 `precomputed/v2` address | Where the backend downloads the precomputed files when it starts |
 | `CADENCE_API_ORIGINS` | The frontend's address | Lets the frontend call the backend from the browser |
 
 Cloud Run stops the server when nobody is using it and starts it again on the
@@ -33,7 +33,7 @@ downloads the precomputed files. Runs aren't kept once the server stops.
 From this `CADENCE` folder, on one line:
 
 ```
-gcloud run deploy cadence-api --source . --region us-east1 --memory 2Gi --cpu 1 --max-instances 1 --timeout 1800 --allow-unauthenticated --set-env-vars "CADENCE_DATA_URL=https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v1,CADENCE_API_ORIGINS=https://cadence-frontend.cadence-mapping.workers.dev"
+gcloud run deploy cadence-api --source . --region us-east1 --memory 2Gi --cpu 1 --max-instances 1 --timeout 1800 --allow-unauthenticated --set-env-vars "CADENCE_DATA_URL=https://pub-70415b32649b4091baaff3a091a87a07.r2.dev/precomputed/v2,CADENCE_API_ORIGINS=https://cadence-frontend.cadence-mapping.workers.dev"
 ```
 
 Keep the quotes around the `--set-env-vars` value. Without them, PowerShell

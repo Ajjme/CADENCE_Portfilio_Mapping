@@ -170,6 +170,22 @@ def test_wind_keeps_needed_columns_sorted_and_close(tmp_path: Path) -> None:
     assert 0 < details["max_gust_rounding_mps"] < 1e-5
 
 
+def test_wind_keeps_the_water_flag_when_the_csv_has_one(tmp_path: Path) -> None:
+    source = tmp_path / "wind.csv"
+    original = _write_wind(source)
+    flagged = original.with_columns((pl.int_range(pl.len()) % 2).alias("water"))
+    flagged.write_csv(source)
+    output = tmp_path / "wind.parquet"
+
+    details = precompute.build_wind(source, output)
+    wind = pl.read_parquet(output)
+
+    assert wind.columns == [*precompute.WIND_SOURCE_COLUMNS, "water"]
+    assert wind.schema["water"] == pl.Int8
+    assert sorted(wind["water"].to_list()) == sorted(flagged["water"].to_list())
+    assert details["water_flag"] is True
+
+
 def test_wind_rejects_non_finite_gusts(tmp_path: Path) -> None:
     source = tmp_path / "wind.csv"
     frame = _write_wind(source)
